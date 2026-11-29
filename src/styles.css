@@ -671,6 +671,20 @@ html, body { overflow-x: clip; max-width: 100%; }
 .ice-ov-sponsors { background: var(--ice-white); }
 
 /* ICE live-stream branding: readable logos and a seamless, pausable loop. */
+/* Keep the iframe mounted, including rotation in portrait-locked iOS apps. */
+.ice-stream-player { position: relative; width: 100%; }
+.ice-stream-surface { position: relative; width: 100%; aspect-ratio: 16 / 9; }
+.ice-stream-surface iframe { display: block; border: 0; }
+.ice-stream-controls { position: absolute; z-index: 2; top: 0.5rem; right: 0.5rem; display: flex; gap: 0.5rem; }
+.ice-stream-player--fullscreen,
+.ice-stream-player:fullscreen { position: fixed; inset: 0; z-index: 10000; margin: 0; padding: 0; width: 100dvw; height: 100dvh; max-width: none; max-height: none; border: 0; border-radius: 0; overflow: hidden; }
+.ice-stream-player--fullscreen .ice-stream-surface,
+.ice-stream-player:fullscreen .ice-stream-surface { height: 100%; aspect-ratio: auto; }
+.ice-stream-player--fullscreen .ice-stream-controls { top: max(0.5rem, env(safe-area-inset-top)); right: max(0.5rem, env(safe-area-inset-right)); }
+@media (orientation: portrait) {
+  .ice-stream-player--landscape .ice-stream-surface { position: absolute; left: 50%; top: 50%; width: 100dvh; height: 100dvw; transform: translate(-50%, -50%) rotate(90deg); }
+}
+
 .ice-live-sponsors { --sponsor-logo-surface: #ffffff; min-width: 0; }
 .ice-live-sponsors section { padding-block: 0.25rem; }
 .ice-live-sponsors section > p { padding-left: 0; padding-bottom: 0.75rem; }

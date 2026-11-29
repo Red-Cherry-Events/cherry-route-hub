@@ -9,6 +9,13 @@
 
 # Roadmap
 
+## ICE live video rotation (29 Nov)
+- [x] Remove the separate fullscreen toolbar and add portrait-locked phone landscape viewing while retaining the iframe
+- [x] Verify signed-in phone and desktop fullscreen, rotation and return, with no runtime errors
+- [x] Audit rule: live video must allow landscape viewing without an extra toolbar bar. Event Info uses the shared player; spectator/event venue iframes are maps, not videos; no other embedded video players or related background/database paths found. Native portrait-only settings left unchanged.
+- [ ] Confirm actual playback on an iPhone, browser checks verified layout and iframe retention but subsequent YouTube playback controls were unavailable
+- [ ] Publish verified player changes
+
 ## Project monitoring fixes (28 Nov)
 - [x] Prevent denied browser storage from crashing visitors without editing managed auth files
 - [x] Preserve the YouTube iframe across phone fullscreen transitions
