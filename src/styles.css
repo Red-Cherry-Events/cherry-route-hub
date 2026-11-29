@@ -675,6 +675,7 @@ html, body { overflow-x: clip; max-width: 100%; }
 .ice-live-sponsors section { padding-block: 0.25rem; }
 .ice-live-sponsors section > p { padding-left: 0; padding-bottom: 0.75rem; }
 .ice-live-sponsors ul { padding-right: 0.75rem; }
+.ice-live-sponsors section:nth-child(even) ul { animation-direction: reverse; }
 .ice-live-sponsors li > a > div { background: var(--sponsor-logo-surface); border-radius: 0.5rem; height: 5rem; min-width: 10rem; box-shadow: none; }
 .ice-live-sponsors img { max-height: 3.5rem; max-width: 8rem; }
 .ice-live-sponsors:focus-within ul { animation-play-state: paused; }
