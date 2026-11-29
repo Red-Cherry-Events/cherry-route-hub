@@ -679,6 +679,12 @@ html, body { overflow-x: clip; max-width: 100%; }
 .ice-live-sponsors li > a > div { background: var(--sponsor-logo-surface); border-radius: 0.5rem; height: 5rem; min-width: 10rem; box-shadow: none; }
 .ice-live-sponsors img { max-height: 3.5rem; max-width: 8rem; }
 .ice-live-sponsors:focus-within ul { animation-play-state: paused; }
+/* Phones keep the same two-row stack, just with smaller logos so more fit across. */
+@media (max-width: 640px) {
+  .ice-live-sponsors li > a > div { height: 3.5rem; min-width: 6.5rem; }
+  .ice-live-sponsors img { max-height: 2.25rem; max-width: 5rem; }
+  .ice-live-sponsors ul { gap: 0.5rem; }
+}
 @media (prefers-reduced-motion: reduce) {
   .ice-live-sponsors section > div { overflow-x: auto; mask-image: none; }
   .ice-live-sponsors ul { animation: none; transform: none; will-change: auto; }
