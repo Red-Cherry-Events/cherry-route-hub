@@ -5,7 +5,7 @@ import type { TemplateEntry } from './registry'
 import { EmailShell, brand, button, footer, h1, link, text } from './theme'
 import pePlettHeader from '@/assets/pe-plett-email-header.jpg.asset.json'
 
-const PE_PLETT_HEADER_URL = `https://riderapp.redcherryevents.co.za${pePlettHeader.url}`
+const PE_PLETT_HEADER_URL = `https://riderhub.redcherryevents.co.za${pePlettHeader.url}`
 
 export interface PePlettExtra {
   name: string

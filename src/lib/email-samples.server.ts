@@ -99,7 +99,7 @@ export async function sendEmailSamples(opts: { to: string; eventId?: string | nu
       data: {
         firstName: "Shaun",
         eventName: "JBFE Sea to Sea North 2026",
-        coverUrl: "https://riderapp.redcherryevents.co.za/__l5e/assets-v1/c862c4d7-29e0-48bf-a2f0-9c025d386814/sea-to-sea-2026-cover.png",
+        coverUrl: "https://riderhub.redcherryevents.co.za/__l5e/assets-v1/c862c4d7-29e0-48bf-a2f0-9c025d386814/sea-to-sea-2026-cover.png",
         eventUrl: `${SITE_URL}/my-events/cb6a0064-aa7e-4e26-928d-6a67d0a9722d`,
       },
     },

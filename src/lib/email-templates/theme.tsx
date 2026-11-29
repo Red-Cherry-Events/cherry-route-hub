@@ -17,7 +17,7 @@ import rceLogo from '@/assets/rce-logo.png.asset.json'
 import gravduroPartner from '@/assets/gravduro/westvaal-isuzu-colour.png.asset.json'
 
 /** Absolute URL for the Red Cherry logo — emails can't use relative paths. */
-export const RCE_LOGO_URL = `https://riderapp.redcherryevents.co.za${rceLogo.url}`
+export const RCE_LOGO_URL = `https://riderhub.redcherryevents.co.za${rceLogo.url}`
 
 export const brand = {
   orange: '#F58220',
