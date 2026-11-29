@@ -15,7 +15,7 @@
 - [x] Add an admin-only ICE stream and sponsor engagement report with per-sponsor CTR
 - [x] Register and validate the five built-in analytics events
 - [x] Verify signed-in phone and desktop instrumentation, fullscreen retention and report access; exact temporary totals removed after testing
-- [ ] Publish the verified analytics changes
+- [x] Request publication of the verified analytics changes
 
 ## ICE live video rotation (29 Nov)
 - [x] Remove the separate fullscreen toolbar and add portrait-locked phone landscape viewing while retaining the iframe
