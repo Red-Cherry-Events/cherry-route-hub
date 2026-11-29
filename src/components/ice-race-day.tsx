@@ -23,13 +23,16 @@ function useLiveStream(eventId: string) {
 export function IceRaceDayLive({ eventId, onOpenMap }: { eventId: string; onOpenMap: () => void }) {
   const stream = useLiveStream(eventId);
   const id = youtubeId(stream.data);
+  const sponsors = iceSponsorsFor("Inner City Enduro") ?? [];
+  const sponsorRowSplit = Math.ceil(sponsors.length / 2);
   return (
     <section data-section="race_day_live" className="space-y-3">
       <h2 className="flex items-center gap-2 font-display text-lg font-bold text-ink">
         <Radio className="h-4 w-4 text-cherry" /> Race day live
       </h2>
-      <div className="ice-live-sponsors" data-section="ice_stream_sponsors">
-        <SponsorScroller eagerLogos sponsors={iceSponsorsFor("Inner City Enduro") ?? []} />
+      <div className="ice-live-sponsors space-y-2" data-section="ice_stream_sponsors">
+        <SponsorScroller eagerLogos sponsors={sponsors.slice(0, sponsorRowSplit)} />
+        <SponsorScroller compact eagerLogos sponsors={sponsors.slice(sponsorRowSplit)} />
       </div>
       {id ? (
         <StreamPlayer id={id} />
