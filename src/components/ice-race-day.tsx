@@ -28,6 +28,9 @@ export function IceRaceDayLive({ eventId, onOpenMap }: { eventId: string; onOpen
       <h2 className="flex items-center gap-2 font-display text-lg font-bold text-ink">
         <Radio className="h-4 w-4 text-cherry" /> Race day live
       </h2>
+      <div className="ice-live-sponsors" data-section="ice_stream_sponsors">
+        <SponsorScroller eagerLogos sponsors={iceSponsorsFor("Inner City Enduro") ?? []} />
+      </div>
       {id ? (
         <StreamPlayer id={id} />
       ) : (
@@ -37,9 +40,6 @@ export function IceRaceDayLive({ eventId, onOpenMap }: { eventId: string; onOpen
           <p className="mt-1 text-sm opacity-80">Come back here on race day. The player shows up on this page.</p>
         </div>
       )}
-      <div className="ice-live-sponsors" data-section="ice_stream_sponsors">
-        <SponsorScroller eagerLogos sponsors={iceSponsorsFor("Inner City Enduro") ?? []} />
-      </div>
       <div className="grid grid-cols-2 gap-2">
         <button type="button" onClick={() => document.getElementById("ice-knockout")?.scrollIntoView({ behavior: "smooth", block: "start" })} className="flex items-center justify-center gap-2 rounded-2xl bg-card px-3 py-3 text-sm font-bold text-ink ring-1 ring-border">
           <Trophy className="h-4 w-4 text-cherry" /> Who's in, who's out
