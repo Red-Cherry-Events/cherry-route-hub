@@ -4,6 +4,7 @@ import { fetchEnEvents, fetchEnEntries, normaliseSize, toLineArray, linePrice, e
 import { ageBandFromSaId, normaliseGender } from "./age-band";
 import { hashIdNumber, idNumberLast4 } from "./id-hash.server";
 import { matchEntrantIdentity } from "./entrant-identity";
+import { isSyncPaused, syncPauseLabel } from "./entry-sync-pause";
 
 // The generated Database type isn't needed here; the callers pass typed clients.
 type AnyClient = SupabaseClient<any, any, any>;
@@ -76,6 +77,22 @@ export async function syncEnEvent(
 
 
   const { eventId, createdEvent } = await resolveOrCreateEvent(supabase, enEvent, opts.eventId);
+
+  // A paused event keeps its roster exactly as the team last left it: no
+  // re-import, no cleanup, no welcome mail waiting on it.
+  if (!createdEvent) {
+    const { data: pauseRow } = await supabase
+      .from("events")
+      .select("sync_paused_until")
+      .eq("id", eventId)
+      .maybeSingle();
+    if (isSyncPaused(pauseRow as { sync_paused_until?: string | null } | null, Date.now())) {
+      throw new Error(
+        `Entry sync is paused for ${enEvent.name} until ${syncPauseLabel(pauseRow as any) ?? "an unstated time"}.`,
+      );
+    }
+  }
+
   const entries = await fetchEnEntries(enEvent.id);
 
   let created = 0;
@@ -252,13 +269,19 @@ export async function syncAllLinkedEvents(supabase: AnyClient) {
   const { fetchOpenEnEvents } = await import("./entryninja.server");
   const enEvents = await fetchOpenEnEvents();
   const openIds = new Set(enEvents.map((e) => String(e.id)));
-  const { data: local } = await supabase.from("events").select("id, name, entry_ninja_id, lifecycle, event_date, days");
+  const { data: local } = await supabase
+    .from("events")
+    .select("id, name, entry_ninja_id, lifecycle, event_date, days, sync_paused_until");
   const { eventEndMs } = await import("./event-window");
   const byExternal = new Map<string, string>();
   const byName = new Map<string, string>();
   const staleIds: string[] = [];
+  const nowMs = Date.now();
+  const pausedIds = new Set<string>();
+  const pausedNames: string[] = [];
   const cutoff = Date.now() - 24 * 60 * 60 * 1000;
   for (const e of (local ?? []) as any[]) {
+    if (isSyncPaused(e, nowMs)) pausedIds.add(e.id);
     if (e.entry_ninja_id) {
       // Keep syncing edits made on Entry Ninja, even for matured events.
       byExternal.set(String(e.entry_ninja_id), e.id);
@@ -267,7 +290,7 @@ export async function syncAllLinkedEvents(supabase: AnyClient) {
       // is still listed. Mirror that here (using the LAST day for multi-day
       // events) so welcome mails and campaigns stop for finished events.
       const past = e.event_date ? eventEndMs(e) < cutoff : false;
-      if (past) staleIds.push(e.id);
+      if (past && !pausedIds.has(e.id)) staleIds.push(e.id);
     }
     if (e.lifecycle === "archived") continue;
     if (e.name) byName.set(String(e.name).trim().toLowerCase(), e.id);
@@ -311,6 +334,10 @@ export async function syncAllLinkedEvents(supabase: AnyClient) {
   for (const en of enEvents) {
     const eventId = byExternal.get(String(en.id)) ?? byName.get(en.name.trim().toLowerCase());
     if (!eventId) continue; // only refresh events already linked in the app
+    if (pausedIds.has(eventId)) {
+      pausedNames.push(en.name);
+      continue;
+    }
     try {
       const r = await syncEnEvent(supabase, { enEventId: en.id, eventId, enEvent: en });
       results.push({
@@ -334,5 +361,5 @@ export async function syncAllLinkedEvents(supabase: AnyClient) {
     }
   }
 
-  return { events: results.length, archived, results };
+  return { events: results.length, archived, paused: pausedNames, results };
 }

@@ -442,6 +442,13 @@
       "when": 1795942152535,
       "tag": "0062_add_ice_live_sponsor_analytics",
       "breakpoints": true
+    },
+    {
+      "idx": 63,
+      "version": "7",
+      "when": 1795946954334,
+      "tag": "0063_add_event_sync_pause",
+      "breakpoints": true
     }
   ]
 }

@@ -2574,6 +2574,7 @@ export type Database = {
           spectator_notes: string | null
           spectator_parking: string | null
           status: string
+          sync_paused_until: string | null
           title_sponsor_logo_url: string | null
           title_sponsor_name: string | null
           title_sponsor_url: string | null
@@ -2635,6 +2636,7 @@ export type Database = {
           spectator_notes?: string | null
           spectator_parking?: string | null
           status?: string
+          sync_paused_until?: string | null
           title_sponsor_logo_url?: string | null
           title_sponsor_name?: string | null
           title_sponsor_url?: string | null
@@ -2696,6 +2698,7 @@ export type Database = {
           spectator_notes?: string | null
           spectator_parking?: string | null
           status?: string
+          sync_paused_until?: string | null
           title_sponsor_logo_url?: string | null
           title_sponsor_name?: string | null
           title_sponsor_url?: string | null
