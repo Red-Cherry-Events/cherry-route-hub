@@ -1,4 +1,6 @@
+import { useEffect, useRef } from "react";
 import { useAdminStore } from "@/lib/store";
+import { trackAction } from "@/lib/event-analytics";
 
 type SponsorScrollerSponsor = {
   id?: string;
@@ -16,20 +18,67 @@ export function SponsorScroller({
   compact = false,
   eagerLogos = false,
   sponsors: sponsorsProp,
+  analyticsEventId,
+  analyticsPlacement,
 }: {
   title?: string;
   compact?: boolean;
   eagerLogos?: boolean;
   sponsors?: SponsorScrollerSponsor[];
+  analyticsEventId?: string;
+  analyticsPlacement?: "ice_live_stream";
 }) {
   const storeSponsors = useAdminStore((s) => s.sponsors).filter((sp) => sp.active);
   const sponsors = sponsorsProp ?? storeSponsors;
+  const sectionRef = useRef<HTMLElement>(null);
+  const sponsorKey = sponsors.map((sp) => `${sp.id ?? ""}:${sp.name}`).join("|");
+
+  useEffect(() => {
+    const root = sectionRef.current;
+    if (!root || !analyticsEventId || !analyticsPlacement || typeof IntersectionObserver === "undefined") return;
+    const seen = new WeakSet<Element>();
+    const pending = new Map<Element, number>();
+    const observer = new IntersectionObserver((entries) => {
+      for (const entry of entries) {
+        const element = entry.target;
+        if (entry.isIntersecting && entry.intersectionRatio >= 0.5) {
+          if (seen.has(element) || pending.has(element)) continue;
+          pending.set(element, window.setTimeout(() => {
+            pending.delete(element);
+            seen.add(element);
+            const sponsorName = (element as HTMLElement).dataset.sponsorName;
+            if (!sponsorName) return;
+            const properties = { event_id: analyticsEventId, sponsor_name: sponsorName, placement: analyticsPlacement };
+            trackAction("sponsor_logo_impression", properties);
+            window.__lovableEvents?.track?.("project.sponsor_logo_impression", properties);
+          }, 1000));
+        } else {
+          const timeout = pending.get(element);
+          if (timeout) window.clearTimeout(timeout);
+          pending.delete(element);
+        }
+      }
+    }, { threshold: [0, 0.5] });
+    root.querySelectorAll("[data-sponsor-name]").forEach((element) => observer.observe(element));
+    return () => {
+      observer.disconnect();
+      pending.forEach((timeout) => window.clearTimeout(timeout));
+    };
+  }, [analyticsEventId, analyticsPlacement, sponsorKey]);
+
   if (sponsors.length === 0) return null;
 
   const row = [...sponsors, ...sponsors]; // duplicate for seamless loop
 
+  function trackSponsorClick(sponsorName: string) {
+    if (!analyticsEventId || !analyticsPlacement) return;
+    const properties = { event_id: analyticsEventId, sponsor_name: sponsorName, placement: analyticsPlacement };
+    trackAction("sponsor_logo_clicked", properties);
+    window.__lovableEvents?.track?.("project.sponsor_logo_clicked", properties);
+  }
+
   return (
-    <section aria-label="Sponsors" className={compact ? "py-4" : "py-6"}>
+    <section ref={sectionRef} aria-label="Sponsors" className={compact ? "py-4" : "py-6"}>
       {!compact ? (
         <p className="px-5 pb-3 text-[11px] font-bold uppercase tracking-[0.18em] text-ink-soft">
           {title}
@@ -74,6 +123,7 @@ export function SponsorScroller({
                 key={`${sp.id}-${i}`}
                 aria-hidden={i >= sponsors.length ? "true" : undefined}
                 className="shrink-0"
+                data-sponsor-name={analyticsEventId ? sp.name : undefined}
               >
                 <a
                   href={href}
@@ -81,6 +131,7 @@ export function SponsorScroller({
                   rel="noopener noreferrer sponsored"
                   aria-label={`Visit ${sp.name}`}
                   className="block transition-transform hover:scale-[1.03]"
+                  onClick={() => trackSponsorClick(sp.name)}
                 >
                   {inner}
                 </a>

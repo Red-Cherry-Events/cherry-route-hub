@@ -31,11 +31,11 @@ export function IceRaceDayLive({ eventId, onOpenMap }: { eventId: string; onOpen
         <Radio className="h-4 w-4 text-cherry" /> Race day live
       </h2>
       <div className="ice-live-sponsors space-y-2" data-section="ice_stream_sponsors">
-        <SponsorScroller eagerLogos sponsors={sponsors.slice(0, sponsorRowSplit)} />
-        <SponsorScroller compact eagerLogos sponsors={sponsors.slice(sponsorRowSplit)} />
+        <SponsorScroller eagerLogos sponsors={sponsors.slice(0, sponsorRowSplit)} analyticsEventId={eventId} analyticsPlacement="ice_live_stream" />
+        <SponsorScroller compact eagerLogos sponsors={sponsors.slice(sponsorRowSplit)} analyticsEventId={eventId} analyticsPlacement="ice_live_stream" />
       </div>
       {id ? (
-        <StreamPlayer id={id} />
+        <StreamPlayer id={id} eventId={eventId} />
       ) : (
         <div className="rounded-2xl bg-ink p-4 text-primary-foreground ring-1 ring-border">
           <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-cherry">Live stream</p>
@@ -58,7 +58,7 @@ export function IceRaceDayLive({ eventId, onOpenMap }: { eventId: string; onOpen
 // Sunday 29 Nov 2026, 10:00 SAST.
 const STREAM_START = Date.parse("2026-11-29T08:00:00Z");
 
-function StreamPlayer({ id }: { id: string }) {
+function StreamPlayer({ id, eventId }: { id: string; eventId: string }) {
   const [now, setNow] = useState<number | null>(null);
   const [play, setPlay] = useState(false);
   useEffect(() => {
@@ -68,7 +68,7 @@ function StreamPlayer({ id }: { id: string }) {
   }, []);
   const left = now === null ? null : STREAM_START - now;
   if (play || (left !== null && left <= 0)) {
-    return <IceStreamVideo id={id} autoplay={play} />;
+    return <IceStreamVideo id={id} autoplay={play} eventId={eventId} />;
   }
   const s = Math.max(0, Math.floor((left ?? 0) / 1000));
   const parts = [

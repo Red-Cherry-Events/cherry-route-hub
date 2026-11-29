@@ -4803,6 +4803,7 @@ export type Database = {
         }
         Returns: boolean
       }
+      ice_live_sponsor_summary: { Args: { _since: string }; Returns: Json }
       inside_events_summary: {
         Args: { _event_id?: string; _since: string }
         Returns: Json

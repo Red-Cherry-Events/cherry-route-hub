@@ -1,0 +1,177 @@
+{
+  "schema_version": 1,
+  "events": {
+    "project.live_stream_engagement": {
+      "event_schema_version": 1,
+      "description": "A viewer accumulated engaged YouTube playing time, reported on a heartbeat, pause, buffering, exit or stream end.",
+      "privacy": {
+        "contains_pii": false,
+        "purpose": "product_analytics"
+      },
+      "properties_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "engaged_seconds": {
+            "minimum": 1,
+            "type": "integer"
+          },
+          "event_id": {
+            "type": "string"
+          },
+          "placement": {
+            "enum": [
+              "ice_event_info"
+            ],
+            "type": "string"
+          },
+          "reason": {
+            "enum": [
+              "heartbeat",
+              "pause",
+              "ended",
+              "buffering",
+              "hidden",
+              "exit"
+            ],
+            "type": "string"
+          },
+          "video_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "event_id",
+          "video_id",
+          "placement",
+          "engaged_seconds",
+          "reason"
+        ],
+        "type": "object"
+      }
+    },
+    "project.live_stream_started": {
+      "event_schema_version": 1,
+      "description": "YouTube reported that the event live stream actually started playing.",
+      "privacy": {
+        "contains_pii": false,
+        "purpose": "product_analytics"
+      },
+      "properties_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "event_id": {
+            "type": "string"
+          },
+          "placement": {
+            "enum": [
+              "ice_event_info"
+            ],
+            "type": "string"
+          },
+          "video_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "event_id",
+          "video_id",
+          "placement"
+        ],
+        "type": "object"
+      }
+    },
+    "project.live_stream_viewed": {
+      "event_schema_version": 1,
+      "description": "An event live stream player stayed at least half visible for one second.",
+      "privacy": {
+        "contains_pii": false,
+        "purpose": "product_analytics"
+      },
+      "properties_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "event_id": {
+            "type": "string"
+          },
+          "placement": {
+            "enum": [
+              "ice_event_info"
+            ],
+            "type": "string"
+          },
+          "video_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "event_id",
+          "video_id",
+          "placement"
+        ],
+        "type": "object"
+      }
+    },
+    "project.sponsor_logo_clicked": {
+      "event_schema_version": 1,
+      "description": "A viewer tapped an ICE sponsor logo to open the sponsor's website.",
+      "privacy": {
+        "contains_pii": false,
+        "purpose": "product_analytics"
+      },
+      "properties_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "event_id": {
+            "type": "string"
+          },
+          "placement": {
+            "enum": [
+              "ice_live_stream"
+            ],
+            "type": "string"
+          },
+          "sponsor_name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "event_id",
+          "sponsor_name",
+          "placement"
+        ],
+        "type": "object"
+      }
+    },
+    "project.sponsor_logo_impression": {
+      "event_schema_version": 1,
+      "description": "A sponsor logo in the ICE live stream scroller stayed at least half visible for one second.",
+      "privacy": {
+        "contains_pii": false,
+        "purpose": "product_analytics"
+      },
+      "properties_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "event_id": {
+            "type": "string"
+          },
+          "placement": {
+            "enum": [
+              "ice_live_stream"
+            ],
+            "type": "string"
+          },
+          "sponsor_name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "event_id",
+          "sponsor_name",
+          "placement"
+        ],
+        "type": "object"
+      }
+    }
+  }
+}
