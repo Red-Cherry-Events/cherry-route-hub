@@ -3,6 +3,8 @@ import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Map as MapIcon, Radio, Trophy } from "lucide-react";
 import { IceStreamVideo } from "@/components/ice-stream-video";
+import { SponsorScroller } from "@/components/sponsor-scroller";
+import { iceSponsorsFor } from "@/lib/event-sponsor-overrides";
 import { supabase } from "@/integrations/supabase/client";
 import { ICE_ROUND_NOTE, finishPositions, ordinal, useKnockout, youtubeId, type RaceClass } from "@/lib/ice-knockout";
 import { scrollAppTo } from "@/lib/app-scroll";
@@ -35,6 +37,9 @@ export function IceRaceDayLive({ eventId, onOpenMap }: { eventId: string; onOpen
           <p className="mt-1 text-sm opacity-80">Come back here on race day. The player shows up on this page.</p>
         </div>
       )}
+      <div className="ice-live-sponsors" data-section="ice_stream_sponsors">
+        <SponsorScroller eagerLogos sponsors={iceSponsorsFor("Inner City Enduro") ?? []} />
+      </div>
       <div className="grid grid-cols-2 gap-2">
         <button type="button" onClick={() => document.getElementById("ice-knockout")?.scrollIntoView({ behavior: "smooth", block: "start" })} className="flex items-center justify-center gap-2 rounded-2xl bg-card px-3 py-3 text-sm font-bold text-ink ring-1 ring-border">
           <Trophy className="h-4 w-4 text-cherry" /> Who's in, who's out

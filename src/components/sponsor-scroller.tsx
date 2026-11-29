@@ -14,10 +14,12 @@ type SponsorScrollerSponsor = {
 export function SponsorScroller({
   title = "Proudly supported by",
   compact = false,
+  eagerLogos = false,
   sponsors: sponsorsProp,
 }: {
   title?: string;
   compact?: boolean;
+  eagerLogos?: boolean;
   sponsors?: SponsorScrollerSponsor[];
 }) {
   const storeSponsors = useAdminStore((s) => s.sponsors).filter((sp) => sp.active);
@@ -49,7 +51,7 @@ export function SponsorScroller({
                   src={sp.logoUrl}
                   alt={sp.name}
                   className="max-h-10 max-w-[120px] object-contain"
-                  loading="lazy"
+                  loading={eagerLogos ? "eager" : "lazy"}
                 />
               </div>
             ) : (

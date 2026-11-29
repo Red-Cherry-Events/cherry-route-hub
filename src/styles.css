@@ -669,3 +669,17 @@ html, body { overflow-x: clip; max-width: 100%; }
 .ice-ov-place { font-family: 'Arial Narrow', Impact, sans-serif; color: var(--ice-red); font-weight: 800; font-size: 30px; }
 .ice-ov-bib { color: var(--ice-muted); }
 .ice-ov-sponsors { background: var(--ice-white); }
+
+/* ICE live-stream branding: readable logos and a seamless, pausable loop. */
+.ice-live-sponsors { --sponsor-logo-surface: #ffffff; min-width: 0; }
+.ice-live-sponsors section { padding-block: 0.25rem; }
+.ice-live-sponsors section > p { padding-left: 0; padding-bottom: 0.75rem; }
+.ice-live-sponsors ul { padding-right: 0.75rem; }
+.ice-live-sponsors li > a > div { background: var(--sponsor-logo-surface); border-radius: 0.5rem; height: 5rem; min-width: 10rem; box-shadow: none; }
+.ice-live-sponsors img { max-height: 3.5rem; max-width: 8rem; }
+.ice-live-sponsors:focus-within ul { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) {
+  .ice-live-sponsors section > div { overflow-x: auto; mask-image: none; }
+  .ice-live-sponsors ul { animation: none; transform: none; will-change: auto; }
+  .ice-live-sponsors li[aria-hidden="true"] { display: none; }
+}
