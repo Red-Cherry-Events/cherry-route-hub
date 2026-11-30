@@ -70,13 +70,13 @@ export async function processEventInterest(
           return json({ ok: false, error: "Too many sign-ups right now, please try again in a minute" }, 429);
         }
 
-        // The event must exist and be published.
+        // Published and archived events may collect interest in their next edition.
         const { data: event } = await supabaseAdmin
           .from("events")
           .select("id, name, slug, lifecycle, everlytic_interest_list_id, is_review_event, website_url")
           .eq("id", parsed.data.event_id)
           .maybeSingle();
-        if (!event || event.lifecycle !== 'published' || event.is_review_event) {
+        if (!event || !['published', 'archived'].includes(event.lifecycle) || event.is_review_event) {
           return json({ ok: false, error: "Unknown event" }, 404);
         }
         if (opts.websiteHost && websiteHostOf(event.website_url) !== opts.websiteHost) {

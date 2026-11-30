@@ -6,11 +6,9 @@ import {
   ICE,
   ICE_ASSISTANT_URL,
   ICE_HERO_URL,
-  ICE_TICKETS_URL,
   IceIntroBlock,
   IceSectionHeading,
   IceShell,
-  IceStatRow,
   iceBlackButton,
   iceBody,
   iceHeading,
@@ -23,37 +21,41 @@ interface Props {
 
 const Email = ({ firstName }: Props) => (
   <IceShell
-    preview="Thanks for signing up for Inner City Enduro 2026 updates. Here is everything you need to know."
+    preview="You're on the list for Inner City Enduro 2027 news: the date, entries and tickets."
     heroUrl={ICE_HERO_URL}
   >
     <IceIntroBlock label="Signed up" line1={`Thanks${firstName ? `, ${firstName}` : ''}.`} line2="You're in.">
       <Text style={{ ...iceBody, color: '#d8d8de', margin: '0' }}>
-        You are on the list for Inner City Enduro 2026 updates. We will send you the race-week email with the full schedule, parking and everything you need for the weekend.
+        You're on the list for Inner City Enduro 2027. We'll email you when the date is set, when entries open and when tickets go on sale.
       </Text>
     </IceIntroBlock>
 
-    <IceSectionHeading label="ICE 2026 at a glance" title="Brace yourself" />
-    <IceStatRow
-      stats={[
-        { value: '28–29 Nov', note: 'Saturday practice, Sunday race day' },
-        { value: 'Baakens Valley', note: 'In the heart of Gqeberha' },
-        { value: 'R80 000', note: 'Prize purse up for grabs' },
-      ]}
-    />
+    <IceSectionHeading label="ICE 2026" title="That's a wrap" />
+    <Section style={{ padding: '12px 28px 0' }}>
+      <Text style={iceBody}>
+        Wade Young won the Pro class and the Red Bull Extreme Hill Climb, and Brian Capper won the Support class. The full live-stream replay, the results and the rider map are in the Rider Hub.
+      </Text>
+      <Section style={{ padding: '4px 0 0' }}>
+        <Link href="https://riderhub.redcherryevents.co.za/my-events/inner-city-enduro-2026" target="_blank" style={iceBlackButton}>
+          Watch the replay
+        </Link>
+      </Section>
+    </Section>
 
     <IceSectionHeading title="What happens next" />
     <Section style={{ padding: '12px 28px 0' }}>
       <Text style={iceBody}>
-        <strong style={{ color: ICE.black }}>Race-week email.</strong> The week before the event we will send you the full programme: practice day, race day, gate times, parking and the after party.
+        <strong style={{ color: ICE.black }}>The 2027 date.</strong> As soon as it's confirmed, you'll hear it from us.
       </Text>
       <Text style={iceBody}>
-        <strong style={{ color: ICE.black }}>Tickets.</strong> Weekend pass R175, Saturday or Sunday R110, kids under 14 R70 per day. Tickets are also on sale at the gate.
+        <strong style={{ color: ICE.black }}>Entries and tickets.</strong> We'll let you know when Pro and Support entries open and when tickets go on sale.
       </Text>
-      <Section style={{ padding: '4px 0 0' }}>
-        <Link href={ICE_TICKETS_URL} target="_blank" style={iceBlackButton}>
-          Get tickets on Quicket
-        </Link>
-      </Section>
+      <Text style={iceBody}>
+        <strong style={{ color: ICE.black }}>Follow along.</strong> Photos and videos from ICE 2026 are on{' '}
+        <Link href="https://www.instagram.com/innercityenduro/" target="_blank" style={{ color: ICE.red, fontWeight: 700, textDecoration: 'underline' }}>Instagram</Link>,{' '}
+        <Link href="https://www.facebook.com/innercityenduro/" target="_blank" style={{ color: ICE.red, fontWeight: 700, textDecoration: 'underline' }}>Facebook</Link> and{' '}
+        <Link href="https://www.youtube.com/channel/UC29xar_ACueXjMRzctLYtmA" target="_blank" style={{ color: ICE.red, fontWeight: 700, textDecoration: 'underline' }}>YouTube</Link>.
+      </Text>
     </Section>
 
     <Section style={{ padding: '22px 28px 30px' }}>
@@ -72,7 +74,7 @@ const Email = ({ firstName }: Props) => (
 
 export const template = {
   component: Email,
-  subject: 'Thanks for signing up: Inner City Enduro 2026',
-  displayName: 'ICE 2026 sign-up confirmation',
+  subject: 'Thanks for signing up: Inner City Enduro 2027',
+  displayName: 'ICE 2027 sign-up confirmation',
   previewData: { firstName: 'Shaun' },
 } satisfies TemplateEntry

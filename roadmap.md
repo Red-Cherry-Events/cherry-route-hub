@@ -9,6 +9,11 @@
 
 # Roadmap
 
+## ICE 2027 interest sign-up (30 Nov)
+- [x] Allow published and archived events to collect next-edition interest, while rejecting drafts and review events
+- [x] Update only the requested ICE embed, full-page and confirmation-email wording for 2027
+- [x] Add archived/draft regression tests, verify the requested copy and review the diff without publishing or sending email
+
 ## ICE live stream and sponsor analytics (29 Nov)
 - [x] Measure stream player views, actual YouTube starts and engaged watch time
 - [x] Measure every ICE sponsor logo impression and outbound click without personal data

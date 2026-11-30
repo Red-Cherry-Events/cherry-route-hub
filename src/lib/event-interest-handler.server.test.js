@@ -8,12 +8,13 @@ test("ICE keeps its branded confirmation while other events use the shared templ
 });
 
 let signup = { id: "signup-1", unsubscribed_at: "2026-10-31T10:00:00Z" };
+let lifecycle = "published";
 const confirmationKeys = [];
 const originalKey = process.env.EVENT_INTEREST_KEY;
 process.env.EVENT_INTEREST_KEY = "test-only-event-interest";
 mock.module("@/integrations/supabase/client.server", () => ({
   supabaseAdmin: { from: (table) => {
-    if (table === "events") return { select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { id: "f046ce38-e687-4038-959d-271ba20825f0", name: "Inner City Enduro 2026", slug: null, lifecycle: "published", everlytic_interest_list_id: null } }) }) }) };
+    if (table === "events") return { select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { id: "f046ce38-e687-4038-959d-271ba20825f0", name: "Inner City Enduro 2026", slug: null, lifecycle, everlytic_interest_list_id: null, is_review_event: false } }) }) }) };
     return {
       select: () => ({ gte: async () => ({ count: 0 }), eq: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { ...signup } }) }) }) }),
       update: (patch) => ({ eq: async () => { signup = { ...signup, ...patch }; return { error: null }; } }),
@@ -49,4 +50,28 @@ test("missing consent cannot rejoin an unsubscribed record", async () => {
   expect(response.status).toBe(400);
   expect(signup.unsubscribed_at).toBe("2026-11-01T07:22:00Z");
   expect(confirmationKeys).toHaveLength(2);
+});
+test("archived events accept interest sign-ups for their next edition", async () => {
+  lifecycle = "archived";
+  const confirmationsBefore = confirmationKeys.length;
+  try {
+    const response = await handleEventInterest(request(true));
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ ok: true, id: "signup-1" });
+    expect(confirmationKeys).toHaveLength(confirmationsBefore + 1);
+  } finally {
+    lifecycle = "published";
+  }
+});
+test("draft events still reject interest sign-ups", async () => {
+  lifecycle = "draft";
+  const confirmationsBefore = confirmationKeys.length;
+  try {
+    const response = await handleEventInterest(request(true));
+    expect(response.status).toBe(404);
+    expect(await response.json()).toEqual({ ok: false, error: "Unknown event" });
+    expect(confirmationKeys).toHaveLength(confirmationsBefore);
+  } finally {
+    lifecycle = "published";
+  }
 });
