@@ -84,6 +84,7 @@ const premiumPartners = [
   ['Cycle Lab', cycle], ['Westvaal Motor Group', westvaal], ['Hyperclear', hyperclear], ['Red Cherry Events', rcePartner],
 ] as const
 const eventPartners = [
+  ['Scott Sports', { url: 'https://www.weekend-warrior.co.za/email/ww_logo_scott_sports-white.png' }],
   ['Isuzu', isuzu], ['Scriptex', scriptex], ['SAB', sab], ['Squirt Cycling Products', squirt], ['Principa', principa],
   ['Triumph Cape Town', triumph], ['Tru-Cape', truCape], ['Green Motion', green], ['Peninsula Power Products', peninsula], ['Cogent', cogent],
   ['Kazin', kazin], ['Nutri-Go', nutri], ['Rudy Project', rudy], ['Cyberlogic', cyberlogic], ['Enjoy', enjoy],
@@ -114,7 +115,7 @@ export function WarriorPartners({ signOff }: { signOff?: React.ReactNode | null 
     <Text style={{ ...ww.label, color: ww.forest, borderBottom: `1px solid ${ww.line}`, paddingBottom: '10px' }}><span style={{ color: ww.red }}>● </span>OFFICIAL TITLE PARTNER</Text>
     <Img src={absolute(otto.url)} alt="Otto1890 Investment Specialists" width="250" style={{ maxWidth: '100%', height: 'auto', display: 'block' }} />
     <PartnerGroup label="PREMIUM PARTNERS" partners={premiumPartners} columns={4} />
-    <PartnerGroup label="EVENT PARTNERS" partners={eventPartners} columns={5} />
+    <PartnerGroup label="EVENT PARTNERS" partners={eventPartners} columns={4} />
     <Section style={{ backgroundColor: ww.white, padding: '24px 16px 12px', borderTop: `1px solid ${ww.line}`, marginTop: '18px' }}>
       {/* Solid (non-transparent) logo: mail clients render transparent PNGs unpredictably. */}
       <Img src={absolute(rcePartner.url)} alt="Red Cherry Events" width="150" style={{ display: 'block', margin: '0 auto', height: 'auto' }} />
