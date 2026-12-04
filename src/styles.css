@@ -705,10 +705,24 @@ html, body { overflow-x: clip; max-width: 100%; }
   .ice-live-sponsors li[aria-hidden="true"] { display: none; }
 }
 
-/* Store app only (html.native-app is set by initNative): keep sticky/top UI clear of the iOS status bar. */
-@utility native-safe-top {
-  :where(.native-app) & { padding-top: env(safe-area-inset-top); }
+/* Store app only (html.native-app is set by initNative). Plain unlayered CSS so it beats utilities; the website never gets .native-app. */
+html.native-app body::before {
+  content: "";
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: env(safe-area-inset-top);
+  background: var(--background);
+  z-index: 3000;
+  pointer-events: none;
 }
-@utility native-safe-top-offset {
-  :where(.native-app) & { top: calc(env(safe-area-inset-top) + 0.75rem); }
+html.native-app .native-safe-top { top: env(safe-area-inset-top); }
+html.native-app .native-safe-top-offset { top: calc(env(safe-area-inset-top) + 0.75rem); }
+html.native-app .native-hero { padding-top: calc(env(safe-area-inset-top) + 3.75rem); }
+html.native-app .native-hero-back { top: calc(env(safe-area-inset-top) + 0.5rem); }
+html.native-app .native-lock-overlay {
+  background: var(--ink);
+  padding-top: calc(env(safe-area-inset-top) + 1.5rem);
+  padding-bottom: calc(env(safe-area-inset-bottom) + 1.5rem);
 }

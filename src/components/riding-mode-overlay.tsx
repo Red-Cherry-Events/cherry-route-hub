@@ -116,7 +116,7 @@ export function RidingModeOverlay({
     <div
       role="dialog"
       aria-label="Riding mode, screen locked"
-      className="fixed inset-0 z-[2000] flex touch-none select-none flex-col items-center justify-between overflow-y-auto bg-ink/95 px-6 py-6 text-card sm:py-10"
+      className="native-lock-overlay fixed inset-0 z-[2000] flex touch-none select-none flex-col items-center justify-between overflow-y-auto bg-ink/95 px-6 py-6 text-card sm:py-10"
       onContextMenu={(e) => e.preventDefault()}
     >
       <div className="text-center">

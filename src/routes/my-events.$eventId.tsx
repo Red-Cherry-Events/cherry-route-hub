@@ -328,11 +328,11 @@ function MyEventDetailInner({ event }: { event: NonNullable<ReturnType<typeof Ro
     <div ref={pageRef}>
       <div
         style={brandHeader(event.hero_color).style}
-        className={`relative overflow-hidden ${brandHeader(event.hero_color).className} px-5 pb-5 pt-14 text-white`}
+        className={`native-hero relative overflow-hidden ${brandHeader(event.hero_color).className} px-5 pb-5 pt-14 text-white`}
       >
         <Link
           to={user ? "/my-events" : "/events"}
-          className="absolute left-4 top-10 grid h-9 w-9 place-items-center rounded-full bg-white/15"
+          className="native-hero-back absolute left-4 top-10 grid h-9 w-9 place-items-center rounded-full bg-white/15"
         >
           <ArrowLeft className="h-5 w-5" />
         </Link>
