@@ -370,9 +370,9 @@ export async function saveVillageMap(map: VillageMap): Promise<boolean> {
     venue_id: map.venue_id ?? null,
     image_url: map.image_url,
     intro: map.intro,
-    hotspots: map.hotspots as unknown as Json,
-    geo: (map.geo ?? {}) as unknown as Json,
-    zones: (map.zones ?? []) as unknown as Json,
+    hotspots: map.hotspots as unknown as NonNullable<Json>,
+    geo: (map.geo ?? {}) as unknown as NonNullable<Json>,
+    zones: (map.zones ?? []) as unknown as NonNullable<Json>,
   };
 
   // The (event_id, venue_id) uniqueness is enforced with an expression index, so

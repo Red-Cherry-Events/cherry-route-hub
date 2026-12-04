@@ -194,8 +194,8 @@ export type EventInfoBlock = {
   emergency_contacts: EmergencyContact[];
 };
 
-function toJson<T>(value: T): Json {
-  return value as unknown as Json;
+function toJson<T>(value: T): NonNullable<Json> {
+  return value as unknown as NonNullable<Json>;
 }
 
 function parseJsonArray<T>(value: unknown): T[] {
