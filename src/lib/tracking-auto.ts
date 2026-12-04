@@ -65,11 +65,11 @@ export function sastToday(now = Date.now()): string {
 
 /** Batch start lookup by name (case-insensitive), ignoring batches with no time. */
 export function batchStartTime(
-  batches: { name: string; startTime?: string | null }[] | null | undefined,
+  batches: { name?: string | null; label?: string | null; id?: string | null; startTime?: string | null }[] | null | undefined,
   batch: string | null | undefined,
 ): string | null {
   if (!batch || !batches) return null;
   const want = batch.trim().toLowerCase();
-  const hit = batches.find((b) => b.name.trim().toLowerCase() === want);
+  const hit = batches.find((b) => String(b?.name || b?.label || b?.id || "").trim().toLowerCase() === want);
   return hit?.startTime?.trim() || null;
 }

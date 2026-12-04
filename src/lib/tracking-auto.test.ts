@@ -47,3 +47,9 @@ test("batch reminder is 15 minutes before a SAST start time", () => {
   assert.equal(BATCH_REMINDER_LEAD_MS, 15 * 60_000);
   assert.equal(batchStartTime([{ name: "Wave 1", startTime: "07:30" }], " wave 1"), "07:30");
 });
+
+test("batchStartTime falls back to label or id when a batch has no name (App Review Test Ride crash)", () => {
+  const batches = [{ id: "A", label: "A", startTime: "07:30" }] as never;
+  assert.equal(batchStartTime(batches, "A"), "07:30");
+  assert.equal(batchStartTime([{ id: "B", startTime: "08:00" }] as never, "b"), "08:00");
+});
