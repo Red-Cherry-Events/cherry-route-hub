@@ -87,7 +87,7 @@ function PolicyPage() {
           <li>Google Firebase: push notifications.</li>
           <li>Apple and Google: sign-in.</li>
           <li>Our AI provider (Google Gemini): the optional assistant.</li>
-          <li>Plausible: cookieless website analytics.</li>
+          <li>Lovable: cookieless visitor counts for the website (no tracking across other sites).</li>
           <li>Entry Ninja: event entries.</li>
           <li>Everlytic: event and newsletter emails.</li>
           <li>WhatsApp: only if you message us there.</li>
