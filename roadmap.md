@@ -9,6 +9,11 @@
 
 # Roadmap
 
+## Woodridge December field layout (4 Dec)
+- [x] Confirm 128 tents as five 22-tent pods plus one 18-tent pod, with two teacher tents per pod
+- [x] Replace the Rushmere Field build layout with the measured pods and facilities from Shaun's sketch
+- [x] Verify exact quantities, dimensions, pod assignments and signed-in map rendering without changing other events
+
 ## ICE 2027 interest sign-up (30 Nov)
 - [x] Allow published and archived events to collect next-edition interest, while rejecting drafts and review events
 - [x] Update only the requested ICE embed, full-page and confirmation-email wording for 2027
