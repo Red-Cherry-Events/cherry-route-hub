@@ -3936,6 +3936,8 @@ export type Database = {
       }
       profiles: {
         Row: {
+          ai_consent: string | null
+          ai_consent_at: string | null
           avatar_url: string | null
           created_at: string
           email: string | null
@@ -3953,6 +3955,8 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          ai_consent?: string | null
+          ai_consent_at?: string | null
           avatar_url?: string | null
           created_at?: string
           email?: string | null
@@ -3969,6 +3973,8 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          ai_consent?: string | null
+          ai_consent_at?: string | null
           avatar_url?: string | null
           created_at?: string
           email?: string | null

@@ -1,0 +1,1 @@
+ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS ai_consent text CHECK (ai_consent IN ('allowed','declined')), ADD COLUMN IF NOT EXISTS ai_consent_at timestamptz;

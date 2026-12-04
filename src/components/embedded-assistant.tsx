@@ -19,6 +19,7 @@ import {
 import { useServerFn } from "@tanstack/react-start";
 import { submitFeedback } from "@/lib/feedback.functions";
 import { askAppBot } from "@/lib/app-bot.functions";
+import { AiConsentNotice, AiReplyNote, useAiConsent } from "@/lib/ai-consent";
 import { getSessionId } from "@/lib/analytics";
 import { supabase } from "@/integrations/supabase/client";
 import { Link } from "@tanstack/react-router";
@@ -58,6 +59,8 @@ type ChatMsg = { role: "user" | "assistant"; content: string; followUps?: string
 /** With `event`, the chat is scoped to one event and opened as a standalone page (/ask/$eventId). */
 export function EmbeddedAssistant({ event }: { event?: { id: string; name: string } } = {}) {
   const ask = useServerFn(askAppBot);
+  const ai = useAiConsent();
+  const [pendingAiQ, setPendingAiQ] = useState<string | null>(null);
 
   const [messages, setMessages] = useState<ChatMsg[]>([]);
   const [input, setInput] = useState("");
@@ -87,9 +90,14 @@ export function EmbeddedAssistant({ event }: { event?: { id: string; name: strin
     listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: "smooth" });
   }, [messages, thinking]);
 
-  async function sendQuestion(qRaw: string) {
+  async function sendQuestion(qRaw: string, consented = false) {
     const q = qRaw.trim();
     if (!q || thinking) return;
+    if (!consented && ai.consent !== "allowed") {
+      // Nothing goes to the AI service until the rider allows it.
+      setPendingAiQ(q);
+      return;
+    }
     const history = messages.slice(-8);
     setMessages((m) => [...m, { role: "user", content: q }]);
     setInput("");
@@ -222,6 +230,7 @@ export function EmbeddedAssistant({ event }: { event?: { id: string; name: strin
                 >
                   {m.content}
                 </ReactMarkdown>
+<AiReplyNote />
               </div>
             )}
           </div>
@@ -281,6 +290,19 @@ export function EmbeddedAssistant({ event }: { event?: { id: string; name: strin
       </div>
 
       <div className="min-w-0 max-h-[62%] shrink-0 overflow-y-auto overflow-x-hidden border-t border-border p-3">
+<AiConsentNotice
+          consent={ai.consent === "allowed" ? "allowed" : pendingAiQ && ai.consent === "declined" ? null : ai.consent}
+          onAllow={() => {
+            ai.allow();
+            const q = pendingAiQ;
+            setPendingAiQ(null);
+            if (q) void sendQuestion(q, true);
+          }}
+          onDecline={() => {
+            ai.decline();
+            setPendingAiQ(null);
+          }}
+        />
         <form
           onSubmit={(e) => {
             e.preventDefault();

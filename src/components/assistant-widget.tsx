@@ -9,6 +9,7 @@ import { ArrowRight, Bot, Check, Loader2, MessageSquareWarning, Send, Sparkles, 
 import { useServerFn } from "@tanstack/react-start";
 import { submitFeedback } from "@/lib/feedback.functions";
 import { askAppBot } from "@/lib/app-bot.functions";
+import { AiConsentNotice, AiReplyNote, useAiConsent } from "@/lib/ai-consent";
 import { useSession, useIsAdmin } from "@/lib/auth";
 import { getSessionId } from "@/lib/analytics";
 import { useQuery } from "@tanstack/react-query";
@@ -46,6 +47,8 @@ export function AssistantWidget() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const { user } = useSession();
   const ask = useServerFn(askAppBot);
+  const ai = useAiConsent();
+  const [pendingAiQ, setPendingAiQ] = useState<string | null>(null);
   const { isAdmin } = useIsAdmin();
 
   const [open, setOpen] = useState(false);
@@ -149,9 +152,14 @@ export function AssistantWidget() {
   }, []);
 
 
-  async function sendQuestion(qRaw: string) {
+  async function sendQuestion(qRaw: string, consented = false) {
     const q = qRaw.trim();
     if (!q || thinking) return;
+    if (!consented && ai.consent !== "allowed") {
+      // Nothing goes to the AI service until the rider allows it.
+      setPendingAiQ(q);
+      return;
+    }
     const history = messages.slice(-8);
     setMessages((m) => [...m, { role: "user", content: q }]);
     setInput("");
@@ -379,6 +387,7 @@ export function AssistantWidget() {
                       >
                         {m.content}
                       </ReactMarkdown>
+<AiReplyNote />
                     </div>
 
                   )}
@@ -432,6 +441,19 @@ export function AssistantWidget() {
             </div>
 
             <div className="min-w-0 max-h-[62%] shrink-0 overflow-y-auto overflow-x-hidden border-t border-border p-3">
+<AiConsentNotice
+          consent={ai.consent === "allowed" ? "allowed" : pendingAiQ && ai.consent === "declined" ? null : ai.consent}
+          onAllow={() => {
+            ai.allow();
+            const q = pendingAiQ;
+            setPendingAiQ(null);
+            if (q) void sendQuestion(q, true);
+          }}
+          onDecline={() => {
+            ai.decline();
+            setPendingAiQ(null);
+          }}
+        />
               <form
                 onSubmit={(e) => {
                   e.preventDefault();

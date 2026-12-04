@@ -27,6 +27,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { reportChatMessage } from "@/lib/chat-moderation.functions";
 import { askEventBot } from "@/lib/event-bot.functions";
+import { AiConsentNotice, AiReplyNote, useAiConsent } from "@/lib/ai-consent";
 import { fetchEventSponsors } from "@/lib/event-sponsors.functions";
 import { Fragment, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import s2sNorth2026Guide from "@/assets/s2s-routes/JBFE_Sea_to_Sea_North_2026_Routes.pdf.asset.json";
@@ -2062,9 +2063,19 @@ function AskAdminPanel({
 
   const askBot = useServerFn(askEventBot);
 
-  async function send(preset?: string) {
+  const ai = useAiConsent();
+  const [heldQ, setHeldQ] = useState<string | null>(null);
+
+  async function send(preset?: string, mode: "auto" | "ai" | "direct" = "auto") {
     const body = (preset ?? text).trim();
     if (!body || !userId) return;
+    if (mode === "auto" && ai.consent === null) {
+      // Ask before anything goes to the AI service.
+      setHeldQ(body);
+      setText("");
+      return;
+    }
+    const useAi = mode === "ai" || (mode === "auto" && ai.consent === "allowed");
     // Show the rider's message straight away — the bot call can take seconds.
     setPending(body);
     setBusy(true);
@@ -2072,12 +2083,14 @@ function AskAdminPanel({
 
     try {
       trackAction("ask_admin_message_sent");
+      // Not now: the question goes straight to the Red Cherry team, never to the AI.
+      if (!useAi) throw new Error("ai-not-allowed");
       await askBot({ data: { eventId, question: body } });
       await qc.invalidateQueries({ queryKey: ["qa-thread", eventId, userId] });
       await qc.invalidateQueries({ queryKey: ["qa-messages", threadQ.data?.id] });
     } catch (err) {
 
-      console.error("askEventBot failed", err);
+      if (!(err instanceof Error && err.message === "ai-not-allowed")) console.error("askEventBot failed", err);
       // Fallback: post the question directly so the admin still sees it.
       let threadId = threadQ.data?.id;
       if (!threadId) {
@@ -2192,6 +2205,9 @@ function AskAdminPanel({
                         </ReactMarkdown>
                       </div>
                     )}
+                    {isBot && (
+                      <AiReplyNote />
+                    )}
 
                   </div>
                   {/* Suggested next questions — one tap to ask */}
@@ -2240,6 +2256,26 @@ function AskAdminPanel({
           </ul>
         )}
       </div>
+      {userId ? (
+        <div className="border-t border-border px-2 pt-2 empty:hidden">
+          <AiConsentNotice
+            consent={heldQ ? null : ai.consent}
+            declinedText="The AI assistant is off. Your questions go straight to the Red Cherry team."
+            onAllow={() => {
+              ai.allow();
+              const q = heldQ;
+              setHeldQ(null);
+              if (q) void send(q, "ai");
+            }}
+            onDecline={() => {
+              ai.decline();
+              const q = heldQ;
+              setHeldQ(null);
+              if (q) void send(q, "direct");
+            }}
+          />
+        </div>
+      ) : null}
       {userId ? (
         <div className="flex items-center gap-2 border-t border-border p-2">
           <input
