@@ -799,6 +799,12 @@ export function TrackerPanel({
       ) : null}
       {tracking ? (
         <div className="relative overflow-hidden rounded-2xl bg-card ring-1 ring-border">
+          <div className="m-3 mb-0 grid grid-cols-2 gap-1.5 rounded-xl bg-secondary/60 p-2.5 ring-1 ring-border sm:grid-cols-4">
+            <span className="flex items-center gap-1.5 text-xs font-semibold text-ink"><Crosshair className="h-3.5 w-3.5 text-cherry" />{gpsQuality} · {coords ? `±${Math.round(coords.accuracy)}m` : "…"}</span>
+            <span className="flex items-center gap-1.5 text-xs font-semibold text-ink"><Radio className="h-3.5 w-3.5 text-cherry" />{connectionState}</span>
+            {battery === null && isNativeApp() ? null : <span className="flex items-center gap-1.5 text-xs font-semibold text-ink"><BatteryMedium className="h-3.5 w-3.5 text-cherry" />{battery === null ? "Battery —" : `${battery}%`}</span>}
+            <span className="flex items-center gap-1.5 text-xs font-semibold text-ink"><Clock3 className="h-3.5 w-3.5 text-cherry" />{formatElapsed(elapsedNow - (startedAt ?? elapsedNow))}</span>
+          </div>
           <LiveTrackingMap
             eventId={eventId}
             focusUserId={user?.id ?? null}
@@ -806,12 +812,6 @@ export function TrackerPanel({
             onFocusedProgress={setCourseProgress}
             currentPosition={coords ? { lat: coords.lat, lng: coords.lng } : null}
           />
-          <div className="native-safe-top-offset absolute inset-x-3 top-3 z-[500] grid grid-cols-2 gap-1.5 rounded-xl bg-card/95 p-2.5 shadow-lg ring-1 ring-border backdrop-blur sm:grid-cols-4">
-            <span className="flex items-center gap-1.5 text-xs font-semibold text-ink"><Crosshair className="h-3.5 w-3.5 text-cherry" />{gpsQuality} · {coords ? `±${Math.round(coords.accuracy)}m` : "…"}</span>
-            <span className="flex items-center gap-1.5 text-xs font-semibold text-ink"><Radio className="h-3.5 w-3.5 text-cherry" />{connectionState}</span>
-            {battery === null && isNativeApp() ? null : <span className="flex items-center gap-1.5 text-xs font-semibold text-ink"><BatteryMedium className="h-3.5 w-3.5 text-cherry" />{battery === null ? "Battery —" : `${battery}%`}</span>}
-            <span className="flex items-center gap-1.5 text-xs font-semibold text-ink"><Clock3 className="h-3.5 w-3.5 text-cherry" />{formatElapsed(elapsedNow - (startedAt ?? elapsedNow))}</span>
-          </div>
           <div className="absolute inset-x-3 bottom-3 z-[500] rounded-xl bg-card/95 p-3 shadow-lg ring-1 ring-border backdrop-blur">
             <div className="grid grid-cols-3 gap-2 text-center">
               <div><p className="text-base font-black text-ink">{courseProgress ? `${(courseProgress.alongM / 1000).toFixed(1)} km` : `${(distanceM / 1000).toFixed(1)} km`}</p><p className="text-[10px] font-bold uppercase text-ink-soft">Distance</p></div>
