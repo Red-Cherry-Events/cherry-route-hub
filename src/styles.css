@@ -704,3 +704,11 @@ html, body { overflow-x: clip; max-width: 100%; }
   .ice-live-sponsors ul { animation: none; transform: none; will-change: auto; }
   .ice-live-sponsors li[aria-hidden="true"] { display: none; }
 }
+
+/* Store app only (html.native-app is set by initNative): keep sticky/top UI clear of the iOS status bar. */
+@utility native-safe-top {
+  :where(.native-app) & { padding-top: env(safe-area-inset-top); }
+}
+@utility native-safe-top-offset {
+  :where(.native-app) & { top: calc(env(safe-area-inset-top) + 0.75rem); }
+}

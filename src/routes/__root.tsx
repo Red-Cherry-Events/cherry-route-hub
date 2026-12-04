@@ -70,6 +70,15 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
   const router = useRouter();
   useEffect(() => {
     reportLovableError(error, { boundary: "tanstack_root_error_component" });
+    void import("../lib/diagnostics").then(({ errInfo, logDiagnostic }) => {
+      const info = errInfo(error);
+      void logDiagnostic("error_boundary", {
+        message: info.message,
+        stack: info.stack,
+        route: window.location.pathname + window.location.search,
+        native: Boolean((window as any).Capacitor?.isNativePlatform?.()),
+      });
+    });
     if (isChunkLoadError(error)) {
       try {
         // At most one auto-reload per minute, so a genuinely broken deploy

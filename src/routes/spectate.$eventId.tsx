@@ -419,7 +419,7 @@ function SpectatorEventPage() {
       ) : null}
 
       {/* Tabs */}
-      <div ref={tabNavRef} data-tour="tabs" className="sticky top-0 z-20 -mt-3 px-5">
+      <div ref={tabNavRef} data-tour="tabs" className="native-safe-top sticky top-0 z-20 -mt-3 px-5">
         <div className="flex gap-1 rounded-2xl bg-card p-1 shadow-lg ring-1 ring-border">
           {([
             { id: "live", label: "Live", icon: MapPin },

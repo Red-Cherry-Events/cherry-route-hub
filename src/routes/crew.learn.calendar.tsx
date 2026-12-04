@@ -168,7 +168,7 @@ function SeasonCalendar() {
       </header>
 
       {/* Sticky so the year you're viewing stays visible as you scroll the months. */}
-      <div className="sticky top-0 z-20 -mx-4 mt-4 border-b border-line bg-background/95 px-4 py-2 backdrop-blur">
+      <div className="native-safe-top sticky top-0 z-20 -mx-4 mt-4 border-b border-line bg-background/95 px-4 py-2 backdrop-blur">
         <div className="flex items-center gap-2 overflow-x-auto">
           <span className="shrink-0 text-xs font-semibold uppercase tracking-wide text-ink-soft">Year</span>
           {years.map((y) => (

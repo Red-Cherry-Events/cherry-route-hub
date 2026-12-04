@@ -3,6 +3,7 @@
 // The event's KML course is overlaid underneath, picked by cross-referencing the
 // riders' entry category / position against the event's routes.
 import { useHydratedStore } from "@/lib/use-hydrated-store";
+import { useInNativeApp } from "@/lib/use-native-app";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import L from "leaflet";
@@ -1021,6 +1022,7 @@ export default function LiveTrackingMapInner({
   }, [riders, dayCandidates, riderCourses, course, estTick, estimates]);
   const estLinesRef = useRef(new Map<string, L.Polyline>());
   const [estNoticeHidden, setEstNoticeHidden] = useState(false);
+  const inNative = useInNativeApp();
   useEffect(() => {
     try { setEstNoticeHidden(sessionStorage.getItem("rce-est-notice") === "1"); } catch { /* ignore */ }
   }, []);
@@ -1869,7 +1871,7 @@ export default function LiveTrackingMapInner({
       {estimates.size > 0 && !estNoticeHidden ? (
         <div className="flex items-start gap-2 border-b border-border bg-accent px-3 py-2 text-xs text-ink">
           <span className="mt-0.5 grid h-4 w-7 shrink-0 place-items-center rounded border border-dashed border-cherry text-[8px] font-black text-cherry">EST</span>
-          <p className="min-w-0 flex-1">Some positions are estimates. Phones stop sharing location when the screen locks or the signal drops (common in valleys and forest). When that happens we move the rider along the route at their average speed so far, until a real update comes in. Estimated dots are hollow and marked EST. For SOS and rescue we always use the rider's last confirmed position.</p>
+          <p className="min-w-0 flex-1">{inNative ? "Some positions are estimates. When a rider's phone loses signal (common in valleys and forest) we move them along the route at their average speed until a real update comes in. Estimated dots are hollow and marked EST. For SOS and rescue we always use the rider's last confirmed position." : <>Some positions are estimates. Phones stop sharing location when the screen locks or the signal drops (common in valleys and forest). When that happens we move the rider along the route at their average speed so far, until a real update comes in. Estimated dots are hollow and marked EST. For SOS and rescue we always use the rider's last confirmed position.</>}</p>
           <button type="button" aria-label="Dismiss" className="shrink-0 text-ink-soft" onClick={() => { setEstNoticeHidden(true); try { sessionStorage.setItem("rce-est-notice", "1"); } catch { /* ignore */ } }}><X className="h-3.5 w-3.5" /></button>
         </div>
       ) : null}

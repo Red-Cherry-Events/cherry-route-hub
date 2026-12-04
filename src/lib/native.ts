@@ -43,6 +43,7 @@ let initialised = false;
 export async function initNative(): Promise<void> {
   if (initialised || !isNativeApp()) return;
   initialised = true;
+  try { document.documentElement.classList.add("native-app"); } catch { /* ignore */ }
   try {
     const avail = (n: string) => {
       try {

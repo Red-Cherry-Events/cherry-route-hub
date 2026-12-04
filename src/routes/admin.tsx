@@ -135,7 +135,7 @@ function AdminLayout() {
   return (
     <div className="app-frame flex h-[100dvh] flex-col overflow-hidden bg-secondary/40 text-ink md:block md:h-auto md:min-h-screen md:overflow-visible">
       {/* Top bar */}
-      <header className="sticky top-0 z-30 shrink-0 border-b border-border bg-card/95 backdrop-blur">
+      <header className="native-safe-top sticky top-0 z-30 shrink-0 border-b border-border bg-card/95 backdrop-blur">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3 md:px-8">
           <div className="flex items-center gap-3">
             <span className="grid h-10 w-10 place-items-center rounded-lg bg-white p-1 ring-1 ring-border">

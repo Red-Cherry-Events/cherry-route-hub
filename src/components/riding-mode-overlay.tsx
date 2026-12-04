@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Lock, Siren, Unlock } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useInNativeApp } from "@/lib/use-native-app";
 
 const HOLD_MS = 2_000;
 
@@ -98,6 +99,7 @@ export function RidingModeOverlay({
   sosSending?: boolean;
   wakeSupported: boolean;
 }) {
+  const inNative = useInNativeApp();
   const unlock = useHold(onUnlock);
   const sos = useHold(onSos);
   const [clock, setClock] = useState("");
@@ -137,7 +139,9 @@ export function RidingModeOverlay({
           {gps} · {connection}
         </p>
         <p className="col-span-2 text-xs font-semibold text-card/70">
-          {wakeSupported
+          {inNative
+            ? "You can press your phone's lock button and pocket it. Tracking keeps running in the background."
+            : wakeSupported
             ? "Keep this screen open — don't press the lock button. Your phone stays awake while you ride."
             : "Your phone may still go to sleep. Set Auto-Lock to Never in your phone settings while you ride."}
         </p>

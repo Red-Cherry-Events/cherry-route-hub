@@ -806,10 +806,10 @@ export function TrackerPanel({
             onFocusedProgress={setCourseProgress}
             currentPosition={coords ? { lat: coords.lat, lng: coords.lng } : null}
           />
-          <div className="absolute inset-x-3 top-3 z-[500] grid grid-cols-2 gap-1.5 rounded-xl bg-card/95 p-2.5 shadow-lg ring-1 ring-border backdrop-blur sm:grid-cols-4">
+          <div className="native-safe-top-offset absolute inset-x-3 top-3 z-[500] grid grid-cols-2 gap-1.5 rounded-xl bg-card/95 p-2.5 shadow-lg ring-1 ring-border backdrop-blur sm:grid-cols-4">
             <span className="flex items-center gap-1.5 text-xs font-semibold text-ink"><Crosshair className="h-3.5 w-3.5 text-cherry" />{gpsQuality} · {coords ? `±${Math.round(coords.accuracy)}m` : "…"}</span>
             <span className="flex items-center gap-1.5 text-xs font-semibold text-ink"><Radio className="h-3.5 w-3.5 text-cherry" />{connectionState}</span>
-            <span className="flex items-center gap-1.5 text-xs font-semibold text-ink"><BatteryMedium className="h-3.5 w-3.5 text-cherry" />{battery === null ? "Battery —" : `${battery}%`}</span>
+            {battery === null && isNativeApp() ? null : <span className="flex items-center gap-1.5 text-xs font-semibold text-ink"><BatteryMedium className="h-3.5 w-3.5 text-cherry" />{battery === null ? "Battery —" : `${battery}%`}</span>}
             <span className="flex items-center gap-1.5 text-xs font-semibold text-ink"><Clock3 className="h-3.5 w-3.5 text-cherry" />{formatElapsed(elapsedNow - (startedAt ?? elapsedNow))}</span>
           </div>
           <div className="absolute inset-x-3 bottom-3 z-[500] rounded-xl bg-card/95 p-3 shadow-lg ring-1 ring-border backdrop-blur">
@@ -839,7 +839,7 @@ export function TrackerPanel({
           <div className="mt-3 space-y-2 text-sm">
             <p className="flex items-center justify-between gap-3"><span className="text-ink-soft">Tracking time</span><strong className="text-right text-ink">{windowState.message}</strong></p>
             <p className="flex items-center justify-between gap-3"><span className="text-ink-soft">Race village</span><strong className={insideStartArea ? "text-emerald-700" : "text-ink"}>{reviewEvent ? "Ready · test event, works anywhere" : event?.trackingAnywhere ? "Ready · open route, track from anywhere" : startDistanceM === null ? "Not checked" : insideStartArea ? `Ready · ${Math.round(startDistanceM)}m from start` : `${(startDistanceM / 1000).toFixed(1)} km away`}</strong></p>
-            <p className="flex items-center justify-between gap-3"><span className="text-ink-soft">Battery</span><strong className="text-ink">{battery === null ? "Check on start" : `${battery}%`}</strong></p>
+            {battery === null && isNativeApp() ? null : <p className="flex items-center justify-between gap-3"><span className="text-ink-soft">Battery</span><strong className="text-ink">{battery === null ? "Check on start" : `${battery}%`}</strong></p>}
             <Button type="button" variant="outline" className="w-full" onClick={checkStartArea} disabled={checkingStart || eventInfoQ.isLoading}>
               <LocateFixed className="h-4 w-4" />{checkingStart ? "Checking location…" : startDistanceM === null ? "Check my location" : "Retry location"}
             </Button>
