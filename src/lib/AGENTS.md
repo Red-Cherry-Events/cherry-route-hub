@@ -13,3 +13,5 @@
 - Rider Hub account sign-ups sync to the Everlytic "RiderHub signups" list (id in rider-hub-audience.server.ts) only after email confirmation, via the private hourly email-workflow hook and profiles.everlytic_synced_at; existing contact status and mappings are never overwritten, so opt-outs stay.
 - Entry sync pauses per event through events.sync_paused_until (decided by tested src/lib/entry-sync-pause.ts): while that timestamp is in the future the scheduled refresh, the archive backfill and the admin sync action all leave that event's roster untouched, and it resumes on its own once the time passes.
 - Scott Sports (official bike partner) placements are gated by isScottEvent in event-sponsor-overrides.ts (Scott in the event's curated partners) and logged via TrackedSponsorLink with placement sponsors/event_strip/route_badge; event_sponsor_logo_summary RPC reports any event, so new sponsor placements need no new report.
+
+- AI chats gate every AI call on useAiConsent (src/lib/ai-consent.tsx); "Not now" sends nothing to the AI (Apple 5.1.2(i)).
