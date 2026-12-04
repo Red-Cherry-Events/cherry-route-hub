@@ -1,3 +1,5 @@
+import { isScottEvent } from "@/lib/event-sponsor-overrides";
+import { ScottRouteBadge } from "@/components/scott-partner";
 import { ogImageMeta, eventOgImageUrl, OG_SITE } from "@/lib/og";
 import { BackLink } from "@/components/back-link";
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
@@ -86,6 +88,9 @@ function FullscreenMap() {
         ) : (
           <RouteMap event={event as never} height="100%" />
         )}
+        {!villageFallback && isScottEvent(event.name) ? (
+          <ScottRouteBadge eventId={event.id} className="absolute left-3 top-3 z-[500]" />
+        ) : null}
       </div>
     </div>
   );

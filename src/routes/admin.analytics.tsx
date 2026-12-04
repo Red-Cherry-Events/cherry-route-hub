@@ -6,6 +6,7 @@ import { Activity, Users, Eye, Timer, RefreshCw, MonitorSmartphone, Download, Mo
 import { supabase } from "@/integrations/supabase/client";
 import { InsideEventsAnalytics } from "@/components/inside-events-analytics";
 import { IceLiveAnalytics } from "@/components/ice-live-analytics";
+import { EventSponsorAnalytics } from "@/components/event-sponsor-analytics";
 
 export const Route = createFileRoute("/admin/analytics")({
   head: () => ({ meta: [ { title: 'Event analytics · Red Cherry Events' }, { name: "description", content: 'Private rider hub engagement and supplier analytics for Red Cherry Events.' }, { property: "og:title", content: 'Event analytics · Red Cherry Events' }, { property: "og:description", content: 'Private rider hub engagement and supplier analytics for Red Cherry Events.' }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }, { name: "robots", content: "noindex,nofollow" } ] }),
@@ -282,6 +283,8 @@ function AdminAnalytics() {
           <InsideEventsAnalytics since={since} rangeKey={rangeKey} />
 
           <IceLiveAnalytics since={since} rangeKey={rangeKey} />
+
+          <EventSponsorAnalytics since={since} rangeKey={rangeKey} />
 
           <Card title="Recent visitor journeys">
             <p className="mb-3 text-xs text-ink-soft">

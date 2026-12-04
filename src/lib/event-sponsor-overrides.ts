@@ -25,6 +25,17 @@ import isuzu from "@/assets/sponsors/isuzu.png.asset.json";
 import hyperclear from "@/assets/sponsors/hyperclear.png.asset.json";
 import peninsulaPower from "@/assets/sponsors/peninsula-power.png.asset.json";
 import redCherry from "@/assets/sponsors/red-cherry-events.png.asset.json";
+import scott from "@/assets/sponsors/scott-sports.png.asset.json";
+
+export const SCOTT_NAME = "Scott Sports";
+export const SCOTT_LOGO_URL = scott.url;
+
+/** Scott bike link with the Rider Hub UTM tags; utm_content names the placement. */
+export function scottUrl(content: "sponsors" | "event_strip" | "route_badge" = "sponsors"): string {
+  return `https://www.scott-sports.com/za/en/products/bike?utm_source=riderhub.redcherryevents.co.za&utm_medium=sponsor_logo&utm_campaign=riderhub_2027&utm_content=${content}`;
+}
+
+const SCOTT: { name: string; logoUrl: string; url: string } = { name: SCOTT_NAME, logoUrl: scott.url, url: scottUrl("sponsors") };
 
 export type CuratedSponsor = {
   name: string;
@@ -47,6 +58,7 @@ const TITLE_SPONSOR: CuratedSponsor = {
 };
 
 const PARTNERS: CuratedSponsor[] = [
+  SCOTT,
   {
     name: "Universal Power Corporation",
     logoUrl: upc.url,
@@ -96,6 +108,7 @@ const WEEKEND_WARRIOR_SET: CuratedSponsors = {
     url: "https://otto1890.co.za/",
   },
   partners: [
+    SCOTT,
     { name: "Cycle Lab", logoUrl: cycleLab.url, url: "https://www.cyclelab.com/" },
     {
       name: "Westvaal Motor Group",
@@ -121,12 +134,23 @@ const WEEKEND_WARRIOR_SET: CuratedSponsors = {
   ],
 };
 
+const GRAVDURO_SET: CuratedSponsors = {
+  title: { name: "Westvaal Somerset West Isuzu", logoUrl: westvaal.url, url: "https://www.westvaal.co.za/" },
+  partners: [SCOTT, { name: "Cycle Lab", logoUrl: cycleLab.url, url: "https://www.cyclelab.com/" }],
+};
+
+/** Events where Scott Sports is the official bike partner (strip, route badge). */
+export function isScottEvent(eventName: string | null | undefined): boolean {
+  return (curatedSponsorsFor(eventName)?.partners ?? []).some((p) => p.name === SCOTT_NAME);
+}
+
 /** Curated sponsor sets keyed by a match on the event name. */
 export function curatedSponsorsFor(eventName: string | null | undefined): CuratedSponsors | null {
   const n = (eventName ?? "").toLowerCase();
   if (n.includes("weekend warrior") || n.includes("weekend-warrior")) return WEEKEND_WARRIOR_SET;
   if (n.includes("addo")) return RCE_SET;
   if (n.includes("plett") || n.includes("pe-plett") || n.includes("pe plett")) return RCE_SET;
+  if (n.includes("gravduro")) return GRAVDURO_SET;
   return null;
 }
 

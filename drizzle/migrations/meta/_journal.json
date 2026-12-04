@@ -449,6 +449,13 @@
       "when": 1795946954334,
       "tag": "0063_add_event_sync_pause",
       "breakpoints": true
+    },
+    {
+      "idx": 64,
+      "version": "7",
+      "when": 1796357846081,
+      "tag": "0064_event_sponsor_logo_summary",
+      "breakpoints": true
     }
   ]
 }

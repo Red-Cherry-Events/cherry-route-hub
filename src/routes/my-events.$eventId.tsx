@@ -105,7 +105,8 @@ import { PromoInline } from "@/components/promo-inline";
 import { FuelNotice, isFuelCarryEvent } from "@/components/fuel-notice";
 import { useShuffledPromos } from "@/lib/use-shuffled-promos";
 
-import { curatedSponsorsFor, iceSponsorsFor, isIceEvent } from "@/lib/event-sponsor-overrides";
+import { curatedSponsorsFor, iceSponsorsFor, isIceEvent, isScottEvent, SCOTT_NAME } from "@/lib/event-sponsor-overrides";
+import { ScottBikeStrip, ScottRouteBadge, TrackedSponsorLink } from "@/components/scott-partner";
 import { Radio } from "lucide-react";
 import { useAdminStore } from "@/lib/store";
 import { fetchMyEventById, fetchMyTeam, fetchMyEntryGroup, type MyEventRow } from "@/lib/my-events";
@@ -602,27 +603,21 @@ function EventSponsorsPanel({ eventId, eventName }: { eventId: string; eventName
                       : "grid-cols-2 sm:grid-cols-3"
               }`}
             >
-              {curated.partners.map((s) => (
-                <a
-                  key={s.name}
-                  href={s.url}
-                  target="_blank"
-                  rel="noopener noreferrer sponsored"
-                  className="block"
-                >
-                  <div className="grid h-28 w-full place-items-center rounded-2xl bg-white p-3 ring-1 ring-black/10 shadow-sm sm:h-36">
-                    <img
-                      src={s.logoUrl}
-                      alt={s.name}
-                      loading="lazy"
-                      className="max-h-18 w-full object-contain sm:max-h-24"
-                    />
-                  </div>
-                  <p className="mt-2 text-center text-[10px] uppercase tracking-[0.16em] text-ink-soft">
-                    {s.name}
-                  </p>
-                </a>
-              ))}
+              {curated.partners.map((s) => {
+                const body = (
+                  <>
+                    <div className="grid h-28 w-full place-items-center rounded-2xl bg-white p-3 ring-1 ring-black/10 shadow-sm sm:h-36">
+                      <img src={s.logoUrl} alt={s.name} loading="lazy" className="max-h-18 w-full object-contain sm:max-h-24" />
+                    </div>
+                    <p className="mt-2 text-center text-[10px] uppercase tracking-[0.16em] text-ink-soft">{s.name}</p>
+                  </>
+                );
+                return s.name === SCOTT_NAME ? (
+                  <TrackedSponsorLink key={s.name} sponsorName={s.name} placement="sponsors" eventId={eventId} href={s.url} className="block">{body}</TrackedSponsorLink>
+                ) : (
+                  <a key={s.name} href={s.url} target="_blank" rel="noopener noreferrer sponsored" className="block">{body}</a>
+                );
+              })}
             </div>
           </div>
         )}
@@ -874,6 +869,8 @@ function RoutesPanel({
         </LockedSection>
       ) : null}
 
+      {isScottEvent(eventName ?? event.name) ? <ScottBikeStrip eventId={eventId} /> : null}
+
       {hasMap ? (
         <section className={""}>
           <div className={""}>
@@ -886,7 +883,10 @@ function RoutesPanel({
                 onPointerDown={() => trackActionThrottled("route_map_interacted", 30000, { day: activeDay })}
                 onWheel={() => trackActionThrottled("route_map_interacted", 30000, { day: activeDay })}
               >
-                <RouteMap event={event as never} height={"320px"} dayIds={mapDayIds}  />
+                <div className="relative">
+                  <RouteMap event={event as never} height={"320px"} dayIds={mapDayIds}  />
+                  {isScottEvent(eventName ?? event.name) ? <ScottRouteBadge eventId={eventId} className="absolute bottom-2 left-2 z-[500]" /> : null}
+                </div>
               </div>
             </LockedSection>
             {!mapLocked ? (
@@ -959,6 +959,7 @@ function RoutesPanel({
                     </div>
                     <RouteFileStats route={r}  />
                      <RouteProfile route={r} color={r.color} markers={dayMarkers} />
+                     {isScottEvent(eventName ?? event.name) ? <div className="mt-2 flex justify-end"><ScottRouteBadge eventId={eventId} /></div> : null}
                     {r.profileImageUrl ? (
                       <img
                         src={r.profileImageUrl}
@@ -1316,7 +1317,7 @@ function InfoPanel({
 
 
 
-      <div data-section="sponsors"><SponsorsBlock eventName={eventName} /></div>
+      <div data-section="sponsors"><SponsorsBlock eventName={eventName} eventId={eventId} /></div>
 
 
       {info?.rules_md ? (
@@ -2466,7 +2467,7 @@ function FollowSection({ links }: { links?: SocialLinks }) {
   );
 }
 
-function SponsorsBlock({ eventName }: { eventName?: string }) {
+function SponsorsBlock({ eventName, eventId }: { eventName?: string; eventId?: string }) {
   const curated = curatedSponsorsFor(eventName);
   const sponsors = useAdminStore((s) => s.sponsors).filter((sp) => sp.active);
 
@@ -2509,23 +2510,15 @@ function SponsorsBlock({ eventName }: { eventName?: string }) {
                     : "grid-cols-2 sm:grid-cols-3"
             }`}
           >
-            {curated.partners.map((sp) => (
-              <a
-                key={sp.name}
-                href={sp.url}
-                target="_blank"
-                rel="noopener noreferrer sponsored"
-                title={sp.name}
-                className="grid h-24 w-full place-items-center rounded-2xl bg-white p-3 shadow-sm ring-1 ring-black/10 sm:h-28"
-              >
-                <img
-                  src={sp.logoUrl}
-                  alt={sp.name}
-                  className="max-h-16 w-full object-contain sm:max-h-20"
-                  loading="lazy"
-                />
-              </a>
-            ))}
+            {curated.partners.map((sp) => {
+              const cls = "grid h-24 w-full place-items-center rounded-2xl bg-white p-3 shadow-sm ring-1 ring-black/10 sm:h-28";
+              const img = <img src={sp.logoUrl} alt={sp.name} className="max-h-16 w-full object-contain sm:max-h-20" loading="lazy" />;
+              return sp.name === SCOTT_NAME ? (
+                <TrackedSponsorLink key={sp.name} sponsorName={sp.name} placement="sponsors" eventId={eventId} href={sp.url} title={sp.name} className={cls}>{img}</TrackedSponsorLink>
+              ) : (
+                <a key={sp.name} href={sp.url} target="_blank" rel="noopener noreferrer sponsored" title={sp.name} className={cls}>{img}</a>
+              );
+            })}
           </div>
         </div>
 
