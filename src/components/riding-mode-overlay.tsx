@@ -110,6 +110,16 @@ export function RidingModeOverlay({
     const i = window.setInterval(tick, 15_000);
     return () => window.clearInterval(i);
   }, []);
+  // Store app: white status bar text on the dark overlay, dark text again on close.
+  useEffect(() => {
+    if (!inNative) return;
+    const setStyle = (dark: boolean) =>
+      void import("@capacitor/status-bar")
+        .then(({ StatusBar, Style }) => StatusBar.setStyle({ style: dark ? Style.Dark : Style.Light }))
+        .catch(() => {});
+    setStyle(true);
+    return () => setStyle(false);
+  }, [inNative]);
 
   if (typeof document === "undefined") return null;
   return createPortal(
