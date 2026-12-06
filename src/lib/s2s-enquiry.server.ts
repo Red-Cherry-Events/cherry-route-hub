@@ -1,7 +1,8 @@
-import { parseS2sEnquiry, S2S_ENQUIRY_ORIGINS, S2S_LIST_IDS, S2S_NORTH_EVENT_ID, S2S_RIDE_LABELS, s2sCorsHeaders, shouldRecordNorthInterest } from './s2s-enquiry';
+import { parseS2sEnquiry, S2S_ENQUIRY_ORIGINS, S2S_REQUIRE_SITE_TOKEN, S2S_SITE_CALLER, S2S_LIST_IDS, S2S_NORTH_EVENT_ID, S2S_RIDE_LABELS, s2sCorsHeaders, shouldRecordNorthInterest } from './s2s-enquiry';
 import { consumeEnquiryQuota, ENQUIRY_QUOTAS, readEnquiryFields } from './website-enquiry-request.server';
 import { syncContactToLists } from './tda-enquiry.server';
 import { TDA_TEAM_EMAIL } from './tda-enquiry';
+import { verifyVercelCaller } from './vercel-oidc.server';
 
 export async function syncS2sEnquiryToEverlytic(id: string) {
   const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
@@ -23,7 +24,11 @@ export async function syncS2sEnquiryToEverlytic(id: string) {
 export async function handleS2sEnquiry(request: Request): Promise<Response> {
   const origin = request.headers.get('origin');
   const json = (body: unknown, status = 200) => Response.json(body, { status, headers: s2sCorsHeaders(origin) });
-  if (!origin || !S2S_ENQUIRY_ORIGINS.includes(origin)) return json({ ok: false, error: 'This form only accepts enquiries from seatosea.co.za.' }, 403);
+  const site = await verifyVercelCaller(request.headers.get('authorization'), S2S_SITE_CALLER);
+  if (!site.ok) {
+    if (request.headers.get('authorization')) console.warn('s2s-enquiry site token rejected:', site.reason);
+    if (S2S_REQUIRE_SITE_TOKEN || !origin || !S2S_ENQUIRY_ORIGINS.includes(origin)) return json({ ok: false, error: 'This form only accepts enquiries from seatosea.co.za.' }, 403);
+  }
   let fields: Record<string, unknown>;
   try { fields = await readEnquiryFields(request); } catch { return json({ ok: false, error: 'Please check the form and try again.' }, 400); }
   const parsed = parseS2sEnquiry(fields);

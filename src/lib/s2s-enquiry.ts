@@ -1,6 +1,12 @@
 import { z } from "zod";
 
 export const S2S_ENQUIRY_ORIGINS = ["https://seatosea.co.za", "https://www.seatosea.co.za", "https://sea-to-sea-red-cherry-events.vercel.app"];
+// The website's own Vercel project. Its server function runs the bot check and then
+// calls this endpoint with a Vercel-signed identity token (see vercel-oidc.server.ts).
+export const S2S_SITE_CALLER = { teamSlug: "red-cherry-events", teamId: "team_9pBKpOdL72es3hhngxDg50Z1", projectId: "prj_evBaEfpKWHtSPFjG2Fz8loFFlSbu", environments: ["production"] };
+// When true, enquiries are accepted only from the website's bot-checked server function.
+// Posts sent straight to this endpoint (how the spam arrived) are refused.
+export const S2S_REQUIRE_SITE_TOKEN = false;
 export const S2S_LIST_IDS = ["102756", "97023"];
 export const S2S_NORTH_EVENT_ID = "2544f097-ba01-416a-8f51-dbd8af33f5de";
 export const S2S_RIDE_LABELS = { south: "Sea to Sea South", north: "Sea to Sea North", both: "Both / not sure yet" };
