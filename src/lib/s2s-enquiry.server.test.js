@@ -13,6 +13,8 @@ mock.module('@/integrations/supabase/client.server', () => ({ supabaseAdmin: {
 } }));
 mock.module('@/lib/email-templates/send-email', () => ({ sendTemplateEmail: async (template) => { expect(row?.id).toBe('test-id'); sent.push(template); return { sent: true }; } }));
 mock.module('./event-interest-handler.server', () => ({ handleEventInterest: async (request) => { interest = await request.json(); return Response.json({ ok: true }); } }));
+let siteVerified = true;
+mock.module('./vercel-oidc.server', () => ({ verifyVercelCaller: async () => (siteVerified ? { ok: true, environment: 'production' } : { ok: false, reason: 'missing' }) }));
 mock.module('./tda-enquiry.server', () => ({ syncContactToLists: async () => { throw new Error('test provider unavailable'); } }));
 const original = process.env['EVENT_INTEREST_KEY'];
 process.env['EVENT_INTEREST_KEY'] = 'test-key';
@@ -32,3 +34,4 @@ test('store first, consented North interest and Everlytic failure still return s
 });
 test('honeypot does not store or send', async () => { row=null;sent.length=0;const response=await handleS2sEnquiry(request({_gotcha:'bot'}));expect(await response.json()).toEqual({ok:true});expect(row).toBeNull();expect(sent).toHaveLength(0); });
 test('quota denial does not store or send', async () => { quotaAllowed=false;const response=await handleS2sEnquiry(request({name:'Test',email:'test@example.com',message:'Question'}));expect(response.status).toBe(429);expect(row).toBeNull();expect(sent).toHaveLength(0); });
+test('a post that skipped the website bot check is refused, even from an allowed origin', async () => { quotaAllowed=true;siteVerified=false;row=null;sent.length=0;const response=await handleS2sEnquiry(request({name:'Test',email:'test@example.com',message:'Question'}));expect(response.status).toBe(403);expect(row).toBeNull();expect(sent).toHaveLength(0);siteVerified=true; });
