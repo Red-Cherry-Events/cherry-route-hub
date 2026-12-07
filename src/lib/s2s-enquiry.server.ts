@@ -23,8 +23,9 @@ export async function syncS2sEnquiryToEverlytic(id: string) {
 
 export async function handleS2sEnquiry(request: Request): Promise<Response> {
   const origin = request.headers.get('origin');
-  const json = (body: unknown, status = 200) => Response.json(body, { status, headers: s2sCorsHeaders(origin) });
   const site = await verifyVercelCaller(request.headers.get('authorization'), S2S_SITE_CALLER);
+  // The header lets the website's function log whether its identity token was accepted.
+  const json = (body: unknown, status = 200) => Response.json(body, { status, headers: { ...s2sCorsHeaders(origin), 'X-S2S-Site-Verified': site.ok ? '1' : '0' } });
   if (!site.ok) {
     if (request.headers.get('authorization')) console.warn('s2s-enquiry site token rejected:', site.reason);
     if (S2S_REQUIRE_SITE_TOKEN || !origin || !S2S_ENQUIRY_ORIGINS.includes(origin)) return json({ ok: false, error: 'This form only accepts enquiries from seatosea.co.za.' }, 403);
