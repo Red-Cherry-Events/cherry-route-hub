@@ -21,9 +21,9 @@ export async function syncS2sEnquiryToEverlytic(id: string) {
   }
 }
 
-export async function handleS2sEnquiry(request: Request): Promise<Response> {
+export async function handleS2sEnquiry(request: Request, verifySite: typeof verifyVercelCaller = verifyVercelCaller): Promise<Response> {
   const origin = request.headers.get('origin');
-  const site = await verifyVercelCaller(request.headers.get('authorization'), S2S_SITE_CALLER);
+  const site = await verifySite(request.headers.get('authorization'), S2S_SITE_CALLER);
   // The header lets the website's function log whether its identity token was accepted.
   const json = (body: unknown, status = 200) => Response.json(body, { status, headers: { ...s2sCorsHeaders(origin), 'X-S2S-Site-Verified': site.ok ? '1' : '0' } });
   if (!site.ok) {
