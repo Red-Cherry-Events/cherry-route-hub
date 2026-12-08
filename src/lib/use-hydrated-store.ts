@@ -42,7 +42,7 @@ export function useHydratedStore() {
     // Some events (private review events) are only readable once signed in, so
     // reload the event list whenever the signed-in account changes.
     supabase.auth.onAuthStateChange((event) => {
-      if (event !== "SIGNED_IN" && event !== "SIGNED_OUT") return;
+      if (event !== "SIGNED_IN" && event !== "SIGNED_OUT" && event !== "INITIAL_SESSION") return;
       fetchEvents().then((events) => events && events.length > 0 && setState({ events }));
     });
 

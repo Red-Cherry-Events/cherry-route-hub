@@ -96,7 +96,7 @@ function riderResultUrl(template: string | null, bib: string | null) {
 }
 
 function SpectatorEventPage() {
-  useHydratedStore();
+  const hydrated = useHydratedStore();
   const { eventId } = Route.useParams();
   const event = useAdminStore((s) => s.events.find((e) => e.id === eventId));
   const initialTab = Route.useSearch().tab;
@@ -354,7 +354,7 @@ function SpectatorEventPage() {
   if (!event) {
     return (
       <div className="p-8 text-center">
-        <p className="text-ink">Event not available.</p>
+        <p className="text-ink">{hydrated ? "Event not available." : "Loading event…"}</p>
         <Link to="/spectate" className="mt-4 inline-block font-semibold text-cherry">
           Back to Track riders
         </Link>
