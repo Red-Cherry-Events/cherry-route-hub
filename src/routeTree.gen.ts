@@ -28,6 +28,7 @@ import { Route as SpectateRouteImport } from './routes/spectate'
 import { Route as TdaNewsletterUnsubscribeRouteImport } from './routes/tda-newsletter-unsubscribe'
 import { Route as TermsOfServiceRouteImport } from './routes/terms-of-service'
 import { Route as Char91DotmcpChar93ListToolsRouteImport } from './routes/[.mcp]/list-tools'
+import { Route as DotwellKnownAppleAppSiteAssociationRouteImport } from './routes/[.]well-known/apple-app-site-association'
 import { Route as Char91DotwellKnownChar93OauthProtectedResourceRouteImport } from './routes/[.well-known]/oauth-protected-resource'
 import { Route as AdminIndexRouteImport } from './routes/admin.index'
 import { Route as AdminAnalyticsRouteImport } from './routes/admin.analytics'
@@ -243,6 +244,12 @@ const Char91DotmcpChar93ListToolsRoute =
   Char91DotmcpChar93ListToolsRouteImport.update({
     id: '/.mcp/list-tools',
     path: '/.mcp/list-tools',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const DotwellKnownAppleAppSiteAssociationRoute =
+  DotwellKnownAppleAppSiteAssociationRouteImport.update({
+    id: '/.well-known/apple-app-site-association',
+    path: '/.well-known/apple-app-site-association',
     getParentRoute: () => rootRouteImport,
   } as any)
 const Char91DotwellKnownChar93OauthProtectedResourceRoute =
@@ -886,6 +893,7 @@ export interface FileRoutesByFullPath {
   '/tda-newsletter-unsubscribe': typeof TdaNewsletterUnsubscribeRoute
   '/terms-of-service': typeof TermsOfServiceRoute
   '/.mcp/list-tools': typeof Char91DotmcpChar93ListToolsRoute
+  '/.well-known/apple-app-site-association': typeof DotwellKnownAppleAppSiteAssociationRoute
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   '/admin/analytics': typeof AdminAnalyticsRoute
   '/admin/audit': typeof AdminAuditRoute
@@ -1023,6 +1031,7 @@ export interface FileRoutesByTo {
   '/tda-newsletter-unsubscribe': typeof TdaNewsletterUnsubscribeRoute
   '/terms-of-service': typeof TermsOfServiceRoute
   '/.mcp/list-tools': typeof Char91DotmcpChar93ListToolsRoute
+  '/.well-known/apple-app-site-association': typeof DotwellKnownAppleAppSiteAssociationRoute
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   '/admin/analytics': typeof AdminAnalyticsRoute
   '/admin/audit': typeof AdminAuditRoute
@@ -1163,6 +1172,7 @@ export interface FileRoutesById {
   '/tda-newsletter-unsubscribe': typeof TdaNewsletterUnsubscribeRoute
   '/terms-of-service': typeof TermsOfServiceRoute
   '/.mcp/list-tools': typeof Char91DotmcpChar93ListToolsRoute
+  '/.well-known/apple-app-site-association': typeof DotwellKnownAppleAppSiteAssociationRoute
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   '/admin/analytics': typeof AdminAnalyticsRoute
   '/admin/audit': typeof AdminAuditRoute
@@ -1305,6 +1315,7 @@ export interface FileRouteTypes {
     | '/tda-newsletter-unsubscribe'
     | '/terms-of-service'
     | '/.mcp/list-tools'
+    | '/.well-known/apple-app-site-association'
     | '/.well-known/oauth-protected-resource'
     | '/admin/analytics'
     | '/admin/audit'
@@ -1442,6 +1453,7 @@ export interface FileRouteTypes {
     | '/tda-newsletter-unsubscribe'
     | '/terms-of-service'
     | '/.mcp/list-tools'
+    | '/.well-known/apple-app-site-association'
     | '/.well-known/oauth-protected-resource'
     | '/admin/analytics'
     | '/admin/audit'
@@ -1581,6 +1593,7 @@ export interface FileRouteTypes {
     | '/tda-newsletter-unsubscribe'
     | '/terms-of-service'
     | '/.mcp/list-tools'
+    | '/.well-known/apple-app-site-association'
     | '/.well-known/oauth-protected-resource'
     | '/admin/analytics'
     | '/admin/audit'
@@ -1722,6 +1735,7 @@ export interface RootRouteChildren {
   TdaNewsletterUnsubscribeRoute: typeof TdaNewsletterUnsubscribeRoute
   TermsOfServiceRoute: typeof TermsOfServiceRoute
   Char91DotmcpChar93ListToolsRoute: typeof Char91DotmcpChar93ListToolsRoute
+  DotwellKnownAppleAppSiteAssociationRoute: typeof DotwellKnownAppleAppSiteAssociationRoute
   Char91DotwellKnownChar93OauthProtectedResourceRoute: typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   AskEventIdRoute: typeof AskEventIdRoute
   CrewBuildRoute: typeof CrewBuildRoute
@@ -1926,6 +1940,13 @@ declare module '@tanstack/react-router' {
       path: '/.mcp/list-tools'
       fullPath: '/.mcp/list-tools'
       preLoaderRoute: typeof Char91DotmcpChar93ListToolsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/.well-known/apple-app-site-association': {
+      id: '/.well-known/apple-app-site-association'
+      path: '/.well-known/apple-app-site-association'
+      fullPath: '/.well-known/apple-app-site-association'
+      preLoaderRoute: typeof DotwellKnownAppleAppSiteAssociationRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/.well-known/oauth-protected-resource': {
@@ -2932,6 +2953,8 @@ const rootRouteChildren: RootRouteChildren = {
   TdaNewsletterUnsubscribeRoute: TdaNewsletterUnsubscribeRoute,
   TermsOfServiceRoute: TermsOfServiceRoute,
   Char91DotmcpChar93ListToolsRoute: Char91DotmcpChar93ListToolsRoute,
+  DotwellKnownAppleAppSiteAssociationRoute:
+    DotwellKnownAppleAppSiteAssociationRoute,
   Char91DotwellKnownChar93OauthProtectedResourceRoute:
     Char91DotwellKnownChar93OauthProtectedResourceRoute,
   AskEventIdRoute: AskEventIdRoute,
