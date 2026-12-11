@@ -141,6 +141,7 @@ function ResetPasswordPage() {
         ) : (
           <form onSubmit={submit} className="mt-5 space-y-3">
             <p className="break-all text-center text-sm text-muted-foreground">{accountEmail}</p>
+            <input type="email" name="email" autoComplete="username" value={accountEmail ?? ""} readOnly hidden />
             <label className="block">
               <span className="text-[11px] font-bold uppercase tracking-wider text-ink-soft">New password</span>
               <input
