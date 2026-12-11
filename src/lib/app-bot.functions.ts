@@ -242,3 +242,31 @@ export const sendAppQuestionToTeam = createServerFn({ method: "POST" })
     await emailTeamQuestion(supabaseAdmin, data.eventId ?? null, userId, data.question, null);
     return { ok: true };
   });
+
+/** The signed-in rider's own past assistant chats (empty when signed out). */
+export const listMyAssistantChats = createServerFn({ method: "GET" }).handler(async () => {
+  const { resolveOptionalUserId } = await import("@/lib/app-bot.server");
+  const userId = await resolveOptionalUserId(getRequestHeader("authorization") ?? null);
+  if (!userId) return [];
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { groupIntoChats } = await import("@/lib/assistant-chat-history");
+  const { data: threads } = await supabaseAdmin
+    .from("admin_qa_threads")
+    .select("id")
+    .eq("rider_user_id", userId);
+  const ids = (threads ?? []).map((t: { id: string }) => t.id);
+  if (!ids.length) return [];
+  const { data: rows } = await supabaseAdmin
+    .from("admin_qa_messages")
+    .select("body, is_bot, is_admin_msg, author_id, created_at")
+    .in("thread_id", ids)
+    .order("created_at", { ascending: false })
+    .limit(600);
+  return groupIntoChats(
+    (rows ?? []).map((r: { body: string; is_bot: boolean; is_admin_msg: boolean; author_id: string | null; created_at: string }) => ({
+      role: r.is_bot || r.is_admin_msg || r.author_id !== userId ? ("assistant" as const) : ("user" as const),
+      content: r.body,
+      at: r.created_at,
+    })),
+  );
+});

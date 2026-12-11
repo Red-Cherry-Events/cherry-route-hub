@@ -5,10 +5,10 @@ import { useEffect, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import { WhatsappButton } from "@/components/whatsapp-button";
 import { Link, useRouterState } from "@tanstack/react-router";
-import { ArrowRight, Bot, Check, Loader2, MessageSquareWarning, Send, Sparkles, X } from "lucide-react";
+import { ArrowRight, Bot, Check, ChevronLeft, FolderOpen, Loader2, MessageSquarePlus, MessageSquareWarning, Send, Sparkles, X } from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
 import { submitFeedback } from "@/lib/feedback.functions";
-import { askAppBot, sendAppQuestionToTeam } from "@/lib/app-bot.functions";
+import { askAppBot, listMyAssistantChats, sendAppQuestionToTeam } from "@/lib/app-bot.functions";
 import { AiConsentNotice, AiReplyNote, useAiConsent } from "@/lib/ai-consent";
 import { useSession, useIsAdmin } from "@/lib/auth";
 import { getSessionId } from "@/lib/analytics";
@@ -121,6 +121,21 @@ export function AssistantWidget() {
       /* ignore */
     }
   }, [user]);
+  const [showPast, setShowPast] = useState(false);
+  const listChats = useServerFn(listMyAssistantChats);
+  const pastQ = useQuery({
+    queryKey: ["my-assistant-chats", user?.id ?? null],
+    queryFn: () => listChats(),
+    enabled: !!user && open && showPast,
+    staleTime: 30_000,
+  });
+  function startNewChat() {
+    setMessages([]);
+    setInput("");
+    setEscalated(false);
+    setShowReport(false);
+    setShowPast(false);
+  }
   const [thinking, setThinking] = useState(false);
   const [showReport, setShowReport] = useState(false);
   // WhatsApp is a last resort: only surfaced once the bot genuinely can't help.
@@ -332,6 +347,29 @@ export function AssistantWidget() {
                   </p>
                 </div>
               </div>
+              <div className="flex shrink-0 items-center gap-1">
+              {mode === "ask" ? (
+                <>
+                  <button
+                    type="button"
+                    aria-label="Past chats"
+                    title="Past chats"
+                    onClick={() => setShowPast((v) => !v)}
+                    className={`grid h-8 w-8 place-items-center rounded-full hover:bg-secondary ${showPast ? "bg-secondary text-cherry" : "text-ink-soft"}`}
+                  >
+                    <FolderOpen className="h-4 w-4" />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="New chat"
+                    title="New chat"
+                    onClick={startNewChat}
+                    className="grid h-8 w-8 place-items-center rounded-full text-ink-soft hover:bg-secondary"
+                  >
+                    <MessageSquarePlus className="h-4 w-4" />
+                  </button>
+                </>
+              ) : null}
               <button
                 type="button"
                 aria-label="Close"
@@ -340,6 +378,7 @@ export function AssistantWidget() {
               >
                 <X className="h-4 w-4" />
               </button>
+              </div>
             </div>
 
             {isAdmin ? (
@@ -362,6 +401,45 @@ export function AssistantWidget() {
             {mode === "teach" && isAdmin ? (
               <div className="min-w-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain p-3">
                 <KnowledgeTeachChat compact events={teachEventsQ.data ?? []} />
+              </div>
+            ) : showPast ? (
+              <div className="min-w-0 flex-1 overflow-y-auto overflow-x-hidden p-4">
+                <button type="button" onClick={() => setShowPast(false)} className="mb-3 inline-flex items-center gap-1 text-xs font-bold text-ink-soft hover:text-cherry">
+                  <ChevronLeft className="h-4 w-4" /> Back to chat
+                </button>
+                <button type="button" onClick={startNewChat} className="mb-4 flex w-full items-center justify-center gap-2 rounded-xl cherry-gradient py-2.5 text-sm font-bold text-white">
+                  <MessageSquarePlus className="h-4 w-4" /> Start a new chat
+                </button>
+                <p className="text-[11px] font-bold uppercase tracking-wider text-ink-soft">Your past chats</p>
+                {!user ? (
+                  <p className="mt-2 text-sm text-ink-soft">
+                    <Link to="/auth" search={{ next: currentHref }} onClick={() => { saveForSignIn(); setOpen(false); }} className="font-semibold text-cherry underline">Sign in</Link> to keep your chats and see them here.
+                  </p>
+                ) : pastQ.isLoading ? (
+                  <p className="mt-2 flex items-center gap-2 text-sm text-ink-soft"><Loader2 className="h-4 w-4 animate-spin" /> Loading…</p>
+                ) : (pastQ.data ?? []).length === 0 ? (
+                  <p className="mt-2 text-sm text-ink-soft">No past chats yet. Your questions will show up here.</p>
+                ) : (
+                  <ul className="mt-2 space-y-1.5">
+                    {(pastQ.data ?? []).map((c) => (
+                      <li key={c.id}>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setMessages(c.messages.map((m) => ({ role: m.role, content: m.content })));
+                            setShowPast(false);
+                          }}
+                          className="w-full rounded-xl bg-secondary/60 px-3 py-2 text-left ring-1 ring-border hover:bg-secondary"
+                        >
+                          <span className="block truncate text-sm font-semibold text-ink">{c.title}</span>
+                          <span className="block text-[11px] text-ink-soft">
+                            {new Date(c.startedAt).toLocaleDateString("en-ZA", { day: "numeric", month: "short", year: "numeric" })} · {c.messages.filter((m) => m.role === "user").length} question{c.messages.filter((m) => m.role === "user").length === 1 ? "" : "s"}
+                          </span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
               </div>
             ) : (
             <>

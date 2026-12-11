@@ -18,3 +18,4 @@
 - Bot misses and team-only questions email team@ via assistant-question-notification; email failures never break the chat.
 - Declining AI consent in the global/embedded assistant still delivers the question to the team via sendAppQuestionToTeam (logged, no AI), so website visitors never lose a question.
 - Website chat sign-in is a PKCE-style hand-off (embed_handoffs, service-role only): the iframe keeps a secret verifier, URLs carry only h=sha256(verifier); /embed/connect completes h automatically only in a tab opened by a same-origin opener (rca-connect-trusted), otherwise after an explicit confirm with a 4-character check; claims need the verifier. Prevents login-CSRF and URL-leak session theft.
+- The app assistant's Past chats folder reads the rider's own logged admin_qa messages via listMyAssistantChats, split into chats by a one-hour gap (tested assistant-chat-history.ts); no separate chat store.
