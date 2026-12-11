@@ -66,7 +66,7 @@ export async function initNative(): Promise<void> {
   }
   markAsInstalledApp();
   installGeolocationBridge();
-  await Promise.allSettled([setupStatusBar(), setupBackButton(), setupPushListeners()]);
+  await Promise.allSettled([setupStatusBar(), setupBackButton(), setupLinkOpens(), setupPushListeners()]);
 }
 
 // ---------------------------------------------------------------------------
@@ -253,6 +253,21 @@ async function setupBackButton() {
   await App.addListener("backButton", ({ canGoBack }) => {
     if (canGoBack) window.history.back();
     else void App.minimizeApp();
+  });
+}
+
+/** A Rider Hub link tapped elsewhere (WhatsApp, email) opens the app; show that page. */
+async function setupLinkOpens() {
+  const { App } = await import("@capacitor/app");
+  await App.addListener("appUrlOpen", ({ url }) => {
+    try {
+      const u = new URL(url);
+      if (!/(^|\.)redcherryevents\.co\.za$/.test(u.hostname)) return;
+      const path = u.pathname + u.search + u.hash;
+      if (path !== window.location.pathname + window.location.search + window.location.hash) window.location.assign(path);
+    } catch {
+      /* not a web link */
+    }
   });
 }
 

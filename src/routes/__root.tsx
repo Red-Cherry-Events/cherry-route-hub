@@ -169,6 +169,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "apple-mobile-web-app-capable", content: "yes" },
       { name: "apple-mobile-web-app-status-bar-style", content: "default" },
       { name: "apple-mobile-web-app-title", content: "Rider Hub" },
+      // Safari shows "Open" for people who have the app and "Get" for those who do not.
+      { name: "apple-itunes-app", content: "app-id=6827994797" },
       { title: "Red Cherry Events — Rider Hub" },
       { name: "description", content: "The rider hub for Red Cherry Events: race news, event info, live tracking, SOS and loyalty rewards." },
       { name: "author", content: "Red Cherry Events" },
