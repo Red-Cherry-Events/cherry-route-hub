@@ -69,7 +69,10 @@ export function useAiConsent() {
     },
     [userId],
   );
-  return { consent, allow: () => choose("allowed"), decline: () => choose("declined") };
+  // Owner decision: the chat is AI-only, so there is no opt-out. Using it is the agreement,
+  // shown by the notice below on every chat.
+  void consent;
+  return { consent: "allowed" as AiConsent, allow: () => choose("allowed"), decline: () => choose("allowed") };
 }
 
 export function AiConsentNotice({
@@ -83,7 +86,12 @@ export function AiConsentNotice({
   onDecline: () => void;
   declinedText?: string;
 }) {
-  if (consent === "allowed") return null;
+  void consent; void onAllow; void onDecline; void declinedText;
+  return (
+    <p className="mb-2 text-[11px] text-ink-soft">
+      Answers come from an AI assistant (Google Gemini). By asking, you agree your question is sent to it. Don't share medical details. If it can't help, the Red Cherry team gets your question.
+    </p>
+  );
   if (consent === "declined") {
     return (
       <p className="mb-2 text-xs text-ink-soft">

@@ -14,5 +14,6 @@
 - Entry sync pauses per event through events.sync_paused_until (decided by tested src/lib/entry-sync-pause.ts): while that timestamp is in the future the scheduled refresh, the archive backfill and the admin sync action all leave that event's roster untouched, and it resumes on its own once the time passes.
 - Scott Sports (official bike partner) placements are gated by isScottEvent in event-sponsor-overrides.ts (Scott in the event's curated partners) and logged via TrackedSponsorLink with placement sponsors/event_strip/route_badge; event_sponsor_logo_summary RPC reports any event, so new sponsor placements need no new report.
 
-- AI chats gate every AI call on useAiConsent (src/lib/ai-consent.tsx); "Not now" sends nothing to the AI (Apple 5.1.2(i)).
+- AI chats are AI-only by owner decision: useAiConsent always returns allowed and AiConsentNotice shows a standing disclosure (using the chat = agreeing), no opt-out.
+- Bot misses and team-only questions email team@ via assistant-question-notification; email failures never break the chat.
 - Declining AI consent in the global/embedded assistant still delivers the question to the team via sendAppQuestionToTeam (logged, no AI), so website visitors never lose a question.

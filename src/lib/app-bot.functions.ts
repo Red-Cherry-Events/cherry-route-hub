@@ -157,6 +157,7 @@ ${isStaff ? CONFIDENTIALITY_RULES_STAFF : CONFIDENTIALITY_RULES}`;
 
 
     await logAssistantExchange(supabaseAdmin, focusEventIds[0] ?? null, userId, data.question, body);
+    if (needsAdmin) await emailTeamQuestion(supabaseAdmin, focusEventIds[0] ?? null, userId, data.question, body);
 
     return { answer: body, needsAdmin, followUps };
   });
@@ -200,6 +201,29 @@ async function logAssistantExchange(
   }
 }
 
+/** Emails the team a question the bot could not answer. Never fails the chat. */
+async function emailTeamQuestion(supabaseAdmin: any, eventId: string | null, userId: string | null, question: string, reply: string | null) {
+  try {
+    let who = "Visitor (not signed in)";
+    let event = "";
+    if (userId) {
+      const { data: p } = await supabaseAdmin.from("profiles").select("full_name").eq("id", userId).maybeSingle();
+      who = `${p?.full_name || "Rider"} (signed in)`;
+    }
+    if (eventId) {
+      const { data: e } = await supabaseAdmin.from("events").select("name").eq("id", eventId).maybeSingle();
+      event = e?.name ?? "";
+    }
+    const { sendTemplateEmail } = await import("@/lib/email-templates/send-email");
+    await sendTemplateEmail("assistant-question-notification", "team@redcherryevents.co.za", {
+      templateData: { question, reply: reply ?? "", who, event },
+      idempotencyKey: `assistant-q-${crypto.randomUUID()}`,
+    });
+  } catch (e) {
+    console.error("[app-bot] team email failed", e);
+  }
+}
+
 /** Visitor said "Not now" to the AI: the question goes only to the Red Cherry team. */
 export const sendAppQuestionToTeam = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) =>
@@ -212,5 +236,6 @@ export const sendAppQuestionToTeam = createServerFn({ method: "POST" })
     const userId = await resolveOptionalUserId(getRequestHeader("authorization") ?? null);
     await enforceRequestQuota("assistant-team", 20, userId);
     await logAssistantExchange(supabaseAdmin, data.eventId ?? null, userId, data.question, null);
+    await emailTeamQuestion(supabaseAdmin, data.eventId ?? null, userId, data.question, null);
     return { ok: true };
   });
