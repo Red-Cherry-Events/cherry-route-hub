@@ -12,6 +12,7 @@ import {
   Check,
   Loader2,
   MessageSquareWarning,
+  LogIn,
   Send,
   Sparkles,
   X,
@@ -19,6 +20,9 @@ import {
 import { useServerFn } from "@tanstack/react-start";
 import { submitFeedback } from "@/lib/feedback.functions";
 import { askAppBot, sendAppQuestionToTeam } from "@/lib/app-bot.functions";
+import { claimEmbedHandoff } from "@/lib/embed-handoff.functions";
+import { HANDOFF_STORAGE_KEY, HANDOFF_TTL_MS, handoffChallenge, handoffCheck, isHandoffCode, newHandoffVerifier } from "@/lib/embed-handoff";
+import { embedThemeVars } from "@/lib/embed-theme";
 import { AiConsentNotice, AiReplyNote, useAiConsent } from "@/lib/ai-consent";
 import { getSessionId } from "@/lib/analytics";
 import { supabase } from "@/integrations/supabase/client";
@@ -30,7 +34,7 @@ export function eventWaLink(eventName?: string) {
   return `https://wa.me/${WA_NUMBER}?text=${encodeURIComponent(text)}`;
 }
 
-const EVENT_STARTERS = [
+export const EVENT_STARTERS = [
   "When do I collect my number?",
   "Where do I park?",
   "Where are the waterpoints?",
@@ -54,29 +58,134 @@ const STARTERS = [
 const GREETING =
   "Hi 👋 I'm the Red Cherry assistant. Ask me anything about using the app, or about any of our events — schedules, routes, venues, kit lists, your entry, your tent.";
 
-type ChatMsg = { role: "user" | "assistant"; content: string; followUps?: string[] };
+type ChatMsg = { role: "user" | "assistant"; content: string; followUps?: string[]; needsSignIn?: boolean };
+type ReportDraft = { open: boolean; category: (typeof categories)[number]["value"]; message: string; name: string; email: string };
+const EMPTY_REPORT: ReportDraft = { open: false, category: "issue", message: "", name: "", email: "" };
+type SavedChat = {
+  savedAt: number;
+  messages: ChatMsg[];
+  input: string;
+  report: ReportDraft;
+  pendingAiQ: string | null;
+  resumeQuestion: string | null;
+};
+const SAVE_TTL_MS = 24 * 60 * 60 * 1000;
 
-/** With `event`, the chat is scoped to one event and opened as a standalone page (/ask/$eventId). */
-export function EmbeddedAssistant({ event }: { event?: { id: string; name: string } } = {}) {
+function loadChat(key: string): SavedChat | null {
+  try {
+    const raw = localStorage.getItem(key);
+    if (!raw) return null;
+    const v = JSON.parse(raw) as SavedChat;
+    if (!v || typeof v.savedAt !== "number" || Date.now() - v.savedAt > SAVE_TTL_MS) {
+      localStorage.removeItem(key);
+      return null;
+    }
+    return v;
+  } catch {
+    return null;
+  }
+}
+
+type Handoff = { verifier: string; check: string; started: number };
+function readHandoff(): Handoff | null {
+  try {
+    const raw = sessionStorage.getItem(HANDOFF_STORAGE_KEY);
+    if (!raw) return null;
+    const v = JSON.parse(raw) as { verifier?: unknown; check?: unknown; started?: unknown };
+    if (!isHandoffCode(v.verifier) || typeof v.check !== "string" || typeof v.started !== "number" || Date.now() - v.started > HANDOFF_TTL_MS) return null;
+    return { verifier: v.verifier, check: v.check, started: v.started };
+  } catch {
+    return null;
+  }
+}
+function writeHandoff(v: Handoff | null) {
+  try {
+    if (v) sessionStorage.setItem(HANDOFF_STORAGE_KEY, JSON.stringify(v));
+    else sessionStorage.removeItem(HANDOFF_STORAGE_KEY);
+  } catch {
+    /* storage blocked */
+  }
+}
+
+export type AssistantTheme = "pep";
+
+/**
+ * With `event`, the chat is scoped to one event. On the standalone /ask/$eventId
+ * page it shows a back-to-event link; with `embedded` (website iframe) it keeps
+ * the Close button instead.
+ */
+export function EmbeddedAssistant({
+  event,
+  embedded = false,
+  theme,
+}: { event?: { id: string; name: string }; embedded?: boolean; theme?: AssistantTheme } = {}) {
   const ask = useServerFn(askAppBot);
   const toTeam = useServerFn(sendAppQuestionToTeam);
+  const claim = useServerFn(claimEmbedHandoff);
   const ai = useAiConsent();
-  const [pendingAiQ, setPendingAiQ] = useState<string | null>(null);
+  const storageKey = `rca-chat:${event?.id ?? "global"}`;
+  const pep = theme === "pep";
 
+  const [pendingAiQ, setPendingAiQ] = useState<string | null>(null);
   const [messages, setMessages] = useState<ChatMsg[]>([]);
   const [input, setInput] = useState("");
   const [thinking, setThinking] = useState(false);
-  const [showReport, setShowReport] = useState(false);
+  const [report, setReport] = useState<ReportDraft>(EMPTY_REPORT);
+  const [resumeQuestion, setResumeQuestion] = useState<string | null>(null);
   const [escalated, setEscalated] = useState(false);
+  const [hydrated, setHydrated] = useState(false);
+  const [handoff, setHandoff] = useState<Handoff | null>(null);
 
   const listRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
+  const resumingRef = useRef(false);
+
+  // Restore the conversation, drafts and pending questions after a page change or reload.
+  useEffect(() => {
+    const saved = loadChat(storageKey);
+    if (saved) {
+      setMessages(Array.isArray(saved.messages) ? saved.messages.slice(-30) : []);
+      setInput(saved.input ?? "");
+      setReport({ ...EMPTY_REPORT, ...(saved.report ?? {}) });
+      setPendingAiQ(saved.pendingAiQ ?? null);
+      setResumeQuestion(saved.resumeQuestion ?? null);
+    }
+    setHandoff(readHandoff());
+    setHydrated(true);
+  }, [storageKey]);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    try {
+      const empty = !messages.length && !input && !report.open && !report.message && !pendingAiQ && !resumeQuestion;
+      if (empty) localStorage.removeItem(storageKey);
+      else {
+        const v: SavedChat = { savedAt: Date.now(), messages: messages.slice(-30), input, report, pendingAiQ, resumeQuestion };
+        localStorage.setItem(storageKey, JSON.stringify(v));
+      }
+    } catch {
+      /* storage blocked: the chat still works for this page */
+    }
+  }, [hydrated, storageKey, messages, input, report, pendingAiQ, resumeQuestion]);
+
+  function startOver() {
+    try {
+      localStorage.removeItem(storageKey);
+    } catch {
+      /* ignore */
+    }
+    setMessages([]);
+    setInput("");
+    setReport(EMPTY_REPORT);
+    setPendingAiQ(null);
+    setResumeQuestion(null);
+    setEscalated(false);
+  }
 
   const [signedInEmail, setSignedInEmail] = useState<string | null>(null);
-  const [replayAfterSignIn, setReplayAfterSignIn] = useState(false);
-  const openSignIn = () => window.open("/embed/connect", "rce-embed-connect", "width=480,height=720");
   useEffect(() => {
     void supabase.auth.getSession().then(({ data }) => setSignedInEmail(data.session?.user.email ?? null));
+    const { data: sub } = supabase.auth.onAuthStateChange((_e, session) => setSignedInEmail(session?.user.email ?? null));
     const onMsg = async (e: MessageEvent) => {
       if (e.origin !== window.location.origin || e.data?.type !== "rce-embed-session") return;
       const { data } = await supabase.auth.setSession({
@@ -84,24 +193,86 @@ export function EmbeddedAssistant({ event }: { event?: { id: string; name: strin
         refresh_token: String(e.data.refresh_token),
       });
       setSignedInEmail(data.session?.user.email ?? null);
-      if (data.session) setReplayAfterSignIn(true);
     };
     window.addEventListener("message", onMsg);
-    return () => window.removeEventListener("message", onMsg);
+    return () => {
+      sub.subscription.unsubscribe();
+      window.removeEventListener("message", onMsg);
+    };
   }, []);
 
-  // After signing in from the chat, ask the last question again so the answer uses their account.
+  // Sign-in hand-off: poll for the one-time code until the rider finishes signing in anywhere.
   useEffect(() => {
-    if (!replayAfterSignIn || thinking) return;
-    setReplayAfterSignIn(false);
-    const lastQ = [...messages].reverse().find((m) => m.role === "user")?.content;
-    if (lastQ) void sendQuestion(lastQ);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [replayAfterSignIn, thinking]);
+    if (signedInEmail) {
+      if (handoff) {
+        writeHandoff(null);
+        setHandoff(null);
+      }
+      return;
+    }
+    if (!handoff) return;
+    let stopped = false;
+    let busy = false;
+    const check = async () => {
+      if (stopped || busy) return;
+      if (Date.now() - handoff.started > HANDOFF_TTL_MS) {
+        writeHandoff(null);
+        setHandoff(null);
+        return;
+      }
+      busy = true;
+      try {
+        const res = await claim({ data: { verifier: handoff.verifier } });
+        if (!stopped && res.status === "ready") {
+          writeHandoff(null);
+          setHandoff(null);
+          const { data, error } = await supabase.auth.verifyOtp({ token_hash: res.tokenHash, type: "magiclink" });
+          if (error) console.error("embed sign-in failed", error.message);
+          else setSignedInEmail(data.session?.user.email ?? null);
+        }
+      } catch (e) {
+        console.error("hand-off check failed", e);
+      } finally {
+        busy = false;
+      }
+    };
+    const timer = window.setInterval(() => void check(), 2000);
+    const onFocus = () => void check();
+    const onVis = () => {
+      if (document.visibilityState === "visible") void check();
+    };
+    window.addEventListener("focus", onFocus);
+    document.addEventListener("visibilitychange", onVis);
+    void check();
+    return () => {
+      stopped = true;
+      window.clearInterval(timer);
+      window.removeEventListener("focus", onFocus);
+      document.removeEventListener("visibilitychange", onVis);
+    };
+  }, [handoff, signedInEmail, claim]);
+
+  function startSignIn() {
+    // Open the window inside the tap (popup blockers), then point it at the connect page.
+    const phone = window.matchMedia("(max-width: 639px), (pointer: coarse)").matches;
+    const win = phone ? window.open("", "_blank") : window.open("", "rce-embed-connect", "width=480,height=720");
+    void (async () => {
+      const verifier = newHandoffVerifier();
+      const h = await handoffChallenge(verifier);
+      const v: Handoff = { verifier, check: await handoffCheck(h), started: Date.now() };
+      writeHandoff(v);
+      setHandoff(v);
+      const qs = new URLSearchParams({ h });
+      if (theme) qs.set("theme", theme);
+      const url = `${window.location.origin}/embed/connect?${qs.toString()}`;
+      if (win) win.location.href = url;
+      else window.open(url, "_blank");
+    })();
+  }
 
   useEffect(() => {
-    listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: "smooth" });
-  }, [messages, thinking]);
+    listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: hydrated ? "smooth" : "auto" });
+  }, [messages, thinking, hydrated]);
 
   async function sendToTeam(q: string) {
     // "Not now" on the AI: the question still reaches the Red Cherry team, never the AI.
@@ -129,7 +300,7 @@ export function EmbeddedAssistant({ event }: { event?: { id: string; name: strin
       setPendingAiQ(q);
       return;
     }
-    const history = messages.slice(-8);
+    const history = messages.slice(-8).map(({ role, content }) => ({ role, content }));
     setMessages((m) => [...m, { role: "user", content: q }]);
     setInput("");
     setThinking(true);
@@ -137,11 +308,12 @@ export function EmbeddedAssistant({ event }: { event?: { id: string; name: strin
       const res = await ask({ data: { question: q, history, sessionId: getSessionId(), ...(event ? { eventId: event.id } : {}) } });
       setMessages((m) => [
         ...m,
-        { role: "assistant", content: res.answer, followUps: res.followUps ?? [] },
+        { role: "assistant", content: res.answer, followUps: res.followUps ?? [], needsSignIn: res.needsSignIn === true },
       ]);
+      if (res.needsSignIn === true) setResumeQuestion(q);
 
       if (res.needsAdmin) {
-        setShowReport(true);
+        setReport((r) => ({ ...r, open: true }));
         setEscalated(true);
       }
     } catch (e) {
@@ -162,6 +334,18 @@ export function EmbeddedAssistant({ event }: { event?: { id: string; name: strin
     }
   }
 
+  // Once signed in, ask the question they asked before signing in, once, with no retyping.
+  useEffect(() => {
+    if (!hydrated || !signedInEmail || !resumeQuestion || thinking || resumingRef.current) return;
+    resumingRef.current = true;
+    const q = resumeQuestion;
+    setResumeQuestion(null);
+    void sendQuestion(q).finally(() => {
+      resumingRef.current = false;
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hydrated, signedInEmail, resumeQuestion, thinking]);
+
   const transcript = messages
     .map((m) => `${m.role === "user" ? "Rider" : "Assistant"}: ${m.content}`)
     .join("\n\n");
@@ -172,29 +356,38 @@ export function EmbeddedAssistant({ event }: { event?: { id: string; name: strin
     }
   }
 
+  const title = pep ? "Ask PE PLETT" : event ? `Ask about ${event.name}` : "Ask Red Cherry";
+  const subtitle = pep ? "Times, routes, packing, your entry" : event ? "Times, parking, routes, your entry" : <>App help &amp; event questions</>;
+  const greeting = event
+    ? `Hi 👋 I'm the ${pep ? "M&G Investments PE PLETT" : event.name} assistant. Ask me about times, routes, packing or your own entry.`
+    : GREETING;
+
   return (
-    <div className="flex h-full w-full min-w-0 flex-col overflow-hidden bg-card shadow-xl">
+    <div className="flex h-full w-full min-w-0 flex-col overflow-hidden bg-card shadow-xl" style={embedThemeVars(theme)}>
       <div className="flex items-start justify-between gap-3 border-b border-border bg-card p-4 pt-[max(1rem,env(safe-area-inset-top))]">
         <div className="flex min-w-0 items-center gap-2">
-          {event ? (
+          {event && !embedded ? (
             <Link to="/my-events/$eventId" params={{ eventId: event.id }} aria-label="Back to event" className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-secondary text-ink">
               <ArrowLeft className="h-4 w-4" />
             </Link>
           ) : null}
-          <span className="grid h-9 w-9 place-items-center rounded-full bg-cherry text-white">
+          <span
+            className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-cherry text-white"
+            style={pep ? { backgroundColor: "#73C26D", color: "#043E40" } : undefined}
+          >
             <Sparkles className="h-4 w-4" />
           </span>
-          <div>
-            <h2 className="font-display text-base font-bold">{event ? `Ask about ${event.name}` : "Ask Red Cherry"}</h2>
-            <p className="text-[11px] text-ink-soft">{event ? "Times, parking, routes, your entry" : <>App help &amp; event questions</>}</p>
+          <div className="min-w-0">
+            <h2 className="truncate font-display text-base font-bold">{title}</h2>
+            <p className="text-[11px] text-ink-soft">{subtitle}</p>
           </div>
         </div>
-        {event ? null : (
+        {event && !embedded ? null : (
         <button
           type="button"
           aria-label="Close"
           onClick={closePanel}
-          className="grid h-8 w-8 place-items-center rounded-full text-ink-soft hover:bg-secondary"
+          className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-ink-soft hover:bg-secondary"
         >
           <X className="h-4 w-4" />
         </button>
@@ -202,7 +395,7 @@ export function EmbeddedAssistant({ event }: { event?: { id: string; name: strin
       </div>
 
       <div ref={listRef} className="min-w-0 flex-1 space-y-3 overflow-y-auto overflow-x-hidden p-4">
-        <div className="max-w-[85%] rounded-2xl bg-secondary px-3 py-2 text-sm text-ink">{GREETING}</div>
+        <div className="max-w-[85%] rounded-2xl bg-secondary px-3 py-2 text-sm text-ink">{greeting}</div>
 
         {messages.length === 0 ? (
           <div className="flex flex-wrap gap-2 pt-1">
@@ -241,7 +434,7 @@ export function EmbeddedAssistant({ event }: { event?: { id: string; name: strin
                         return (
                           <button
                             type="button"
-                            onClick={openSignIn}
+                            onClick={startSignIn}
                             className="inline-flex max-w-full items-center gap-1 rounded-full bg-cherry px-3 py-1 text-xs font-semibold !text-white no-underline"
                           >
                             <span className="line-clamp-1">{children}</span>
@@ -273,6 +466,15 @@ export function EmbeddedAssistant({ event }: { event?: { id: string; name: strin
                 >
                   {m.content}
                 </ReactMarkdown>
+                {m.needsSignIn && !signedInEmail ? (
+                  <button
+                    type="button"
+                    onClick={startSignIn}
+                    className="inline-flex items-center gap-1.5 rounded-full bg-cherry px-3 py-1.5 text-xs font-bold text-white"
+                  >
+                    <LogIn className="h-3.5 w-3.5" /> Sign in to see your answer
+                  </button>
+                ) : null}
 <AiReplyNote />
               </div>
             )}
@@ -282,7 +484,7 @@ export function EmbeddedAssistant({ event }: { event?: { id: string; name: strin
         {!thinking && messages.length > 0
           ? (() => {
               const last = messages[messages.length - 1];
-              if (last.role !== "assistant" || !last.followUps?.length) return null;
+              if (!last || last.role !== "assistant" || !last.followUps?.length) return null;
               return (
                 <div className="flex flex-wrap gap-2 pt-1">
                   {last.followUps.map((s) => (
@@ -320,12 +522,14 @@ export function EmbeddedAssistant({ event }: { event?: { id: string; name: strin
           <p className="pt-1 text-center text-[11px] text-ink-soft">
             <button
               type="button"
-              onClick={openSignIn}
+              onClick={startSignIn}
               className="font-bold text-cherry underline underline-offset-2"
             >
               Sign in
             </button>{" "}
-            with your Rider Hub account to ask about your own entry, tent or balance.
+            {handoff
+              ? `Signing in… check code ${handoff.check}`
+              : "with your Rider Hub account to ask about your own entry, tent or balance."}
           </p>
         )}
       </div>
@@ -373,14 +577,19 @@ export function EmbeddedAssistant({ event }: { event?: { id: string; name: strin
         <div className="mt-2 flex min-w-0 flex-wrap items-center justify-between gap-2">
           <button
             type="button"
-            onClick={() => setShowReport((v) => !v)}
+            onClick={() => setReport((r) => ({ ...r, open: !r.open }))}
             className="inline-flex min-w-0 items-center gap-1 text-[11px] font-semibold text-ink-soft hover:text-cherry"
           >
             <MessageSquareWarning className="h-3.5 w-3.5 shrink-0" />
             <span className="truncate">
-              {showReport ? "Hide report form" : "Report a problem instead"}
+              {report.open ? "Hide report form" : "Report a problem instead"}
             </span>
           </button>
+          {messages.length > 0 ? (
+            <button type="button" onClick={startOver} className="shrink-0 text-[11px] font-semibold text-ink-soft underline underline-offset-2 hover:text-cherry">
+              Start over
+            </button>
+          ) : null}
           {escalated && !event ? (
             <div className="shrink-0">
               <WhatsappButton context="the Rider Hub app" size="sm" />
@@ -393,18 +602,33 @@ export function EmbeddedAssistant({ event }: { event?: { id: string; name: strin
           ) : null}
         </div>
 
-        {showReport ? <ReportForm transcript={transcript} /> : null}
+        {report.open ? (
+          <ReportForm
+            transcript={transcript}
+            draft={report}
+            onChange={(patch) => setReport((r) => ({ ...r, ...patch }))}
+          />
+        ) : null}
       </div>
     </div>
   );
 }
 
-function ReportForm({ transcript }: { transcript: string }) {
+function ReportForm({
+  transcript,
+  draft,
+  onChange,
+}: {
+  transcript: string;
+  draft: ReportDraft;
+  onChange: (patch: Partial<ReportDraft>) => void;
+}) {
   const send = useServerFn(submitFeedback);
-  const [category, setCategory] = useState<(typeof categories)[number]["value"]>("issue");
-  const [message, setMessage] = useState("");
-  const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
+  const { category, message, name, email } = draft;
+  const setCategory = (v: ReportDraft["category"]) => onChange({ category: v });
+  const setMessage = (v: string) => onChange({ message: v });
+  const setName = (v: string) => onChange({ name: v });
+  const setEmail = (v: string) => onChange({ email: v });
   const [status, setStatus] = useState<"idle" | "sending" | "done" | "error">("idle");
   const [error, setError] = useState<string | null>(null);
 

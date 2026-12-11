@@ -42,6 +42,7 @@ const GREETING =
 type ChatMsg = { role: "user" | "assistant"; content: string; followUps?: string[] };
 
 const NUDGE_KEY = ASSISTANT_NUDGE_KEY;
+const WIDGET_RESUME_KEY = "rca-widget-resume";
 
 export function AssistantWidget() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
@@ -97,6 +98,29 @@ export function AssistantWidget() {
 
   const [messages, setMessages] = useState<ChatMsg[]>([]);
   const [input, setInput] = useState("");
+  const currentHref = useRouterState({ select: (s) => s.location.href });
+  // Signing in part-way through a chat: keep the conversation and draft, and reopen after sign-in.
+  function saveForSignIn() {
+    try {
+      sessionStorage.setItem(WIDGET_RESUME_KEY, JSON.stringify({ messages: messages.slice(-30), input }));
+    } catch {
+      /* storage blocked */
+    }
+  }
+  useEffect(() => {
+    if (!user) return;
+    try {
+      const raw = sessionStorage.getItem(WIDGET_RESUME_KEY);
+      if (!raw) return;
+      sessionStorage.removeItem(WIDGET_RESUME_KEY);
+      const v = JSON.parse(raw) as { messages?: ChatMsg[]; input?: string };
+      if (Array.isArray(v.messages)) setMessages(v.messages);
+      if (typeof v.input === "string") setInput(v.input);
+      setOpen(true);
+    } catch {
+      /* ignore */
+    }
+  }, [user]);
   const [thinking, setThinking] = useState(false);
   const [showReport, setShowReport] = useState(false);
   // WhatsApp is a last resort: only surfaced once the bot genuinely can't help.
@@ -448,7 +472,11 @@ export function AssistantWidget() {
                 <p className="pt-1 text-center text-[11px] text-ink-soft">
                   <Link
                     to="/auth"
-                    onClick={() => setOpen(false)}
+                    search={{ next: currentHref }}
+                    onClick={() => {
+                      saveForSignIn();
+                      setOpen(false);
+                    }}
                     className="font-bold text-cherry underline underline-offset-2"
                   >
                     Sign in

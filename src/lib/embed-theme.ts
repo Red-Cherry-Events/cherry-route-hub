@@ -1,0 +1,18 @@
+import type { CSSProperties } from "react";
+
+/** PE PLETT colours for the website chat and its sign-in screens (scoped to one root element). */
+export const PEP_THEME_VARS = {
+  "--cherry": "#065C5F",
+  "--cherry-deep": "#043E40",
+  "--cherry-foreground": "#ffffff",
+  "--primary": "#065C5F",
+  "--primary-foreground": "#ffffff",
+  "--ring": "#065C5F",
+  "--brand-green": "#73C26D",
+  "--brand-blue": "#065C5F",
+  "--brand-orange": "#043E40",
+} as CSSProperties;
+
+export function embedThemeVars(theme: unknown): CSSProperties | undefined {
+  return theme === "pep" ? PEP_THEME_VARS : undefined;
+}

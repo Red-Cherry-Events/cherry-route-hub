@@ -7,6 +7,7 @@ import { CONFIDENTIALITY_RULES, CONFIDENTIALITY_RULES_STAFF } from "@/lib/knowle
 
 
 const BOT_MISS_SENTINEL = "NEEDS_ADMIN";
+const SIGN_IN_SENTINEL = "SIGN_IN_NEEDED";
 
 const AskInput = z.object({
   question: z.string().trim().min(1).max(1000),
@@ -80,7 +81,7 @@ ${data.eventId ? "- This chat is opened for one specific event (the first EVENT 
 - Personal questions ("what tent am I in?", "what's my race number?", "do I owe anything?") must be answered from THIS PERSON'S OWN RECORDS. ${
       userId
         ? "That block is the truth for anything personal — never send them elsewhere when the answer is there."
-        : "The person is NOT signed in, so no personal records are available: tell them to sign in (and link their entry with their ID number and surname under Events Hub) to see their own entry, tent or balance."
+        : "The person is NOT signed in, so no personal records are available: tell them in one short sentence that signing in shows their own entry, tent or balance, and then end the reply with the token ${SIGN_IN_SENTINEL} on its own line (the chat turns it into a sign-in button, so don't write your own sign-in link)."
     }
 - If an APPROVED ANSWER matches, use it — it beats every other source.
 - Otherwise use EVENT DETAIL and the event list, then WEBSITE PAGES. Combining sources is fine.
@@ -141,15 +142,17 @@ ${isStaff ? CONFIDENTIALITY_RULES_STAFF : CONFIDENTIALITY_RULES}`;
         if (raw) answer = raw;
       } else {
         console.error("[app-bot] gateway error", res.status, await res.text().catch(() => ""));
-        if (res.status === 429) return { answer: "I'm getting a lot of questions right now — try again in a moment.", needsAdmin: false, followUps: [] as string[] };
+        if (res.status === 429) return { answer: "I'm getting a lot of questions right now — try again in a moment.", needsAdmin: false, followUps: [] as string[], needsSignIn: false };
         if (res.status === 402)
-          return { answer: "The assistant is temporarily unavailable. Please use 'Report a problem' below.", needsAdmin: true, followUps: [] as string[] };
+          return { answer: "The assistant is temporarily unavailable. Please use 'Report a problem' below.", needsAdmin: true, followUps: [] as string[], needsSignIn: false };
 
       }
     } catch (e) {
       console.error("[app-bot] gateway call failed", e);
     }
 
+    const needsSignIn = !userId && answer.includes(SIGN_IN_SENTINEL);
+    answer = answer.split(SIGN_IN_SENTINEL).join("").trim() || "Sign in and I can look up your own entry details.";
     const parsed = splitFollowUps(answer);
     const needsAdmin = parsed.body.trim().toUpperCase() === BOT_MISS_SENTINEL;
     const body = needsAdmin ? BOT_MISS_REPLY : parsed.body;
@@ -159,7 +162,7 @@ ${isStaff ? CONFIDENTIALITY_RULES_STAFF : CONFIDENTIALITY_RULES}`;
     await logAssistantExchange(supabaseAdmin, focusEventIds[0] ?? null, userId, data.question, body);
     if (needsAdmin) await emailTeamQuestion(supabaseAdmin, focusEventIds[0] ?? null, userId, data.question, body);
 
-    return { answer: body, needsAdmin, followUps };
+    return { answer: body, needsAdmin, followUps, needsSignIn };
   });
 
 async function logAssistantExchange(

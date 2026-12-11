@@ -14,6 +14,11 @@ import { BrandMark } from "@/components/ui-bits";
 import { Button } from "@/components/ui/button";
 import { listKnownAccounts, rememberAccount, type KnownAccount } from "@/lib/known-accounts";
 import { safeAuthTarget } from "@/lib/auth-navigation";
+import { embedThemeVars } from "@/lib/embed-theme";
+
+function embedMode_(v: unknown) {
+  return v === 1 || v === "1" || v === true;
+}
 import { useInNativeApp } from "@/lib/use-native-app";
 
 
@@ -25,6 +30,9 @@ const searchSchema = z.object({
   deleted: z.boolean().optional(),
   disconnectApple: z.boolean().optional(),
   watch: z.string().optional(),
+  // 1 when opened from the website chat (simpler, sign-in-first screen).
+  embed: z.union([z.number(), z.string(), z.boolean()]).optional(),
+  theme: z.string().optional(),
 });
 
 
@@ -123,13 +131,17 @@ type Mode = "signin" | "signup" | "reset";
 
 function AuthPage() {
   const { user, loading } = useSession();
-  const { next, email: emailParam, add, deleted, disconnectApple, watch } = Route.useSearch();
+  const { next, email: emailParam, add, deleted, disconnectApple, watch, embed, theme } = Route.useSearch();
+  const pepTheme = embedMode_(embed) && theme === "pep";
+  const embedMode = embed === 1 || embed === "1" || embed === true;
+  const [usePassword, setUsePassword] = useState(false);
+  const [linkSent, setLinkSent] = useState(false);
   const navigate = useNavigate();
   const [busy, setBusy] = useState(false);
   const inNativeApp = useInNativeApp();
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [mode, setMode] = useState<Mode>(emailParam || add ? "signin" : "signup");
+  const [mode, setMode] = useState<Mode>(emailParam || add || embedMode ? "signin" : "signup");
   const [fullName, setFullName] = useState("");
   const [idNumber, setIdNumber] = useState("");
   const [email, setEmail] = useState(emailParam ?? "");
@@ -170,6 +182,24 @@ function AuthPage() {
   }
 
   const target = safeAuthTarget(next);
+  // Where auth emails and OAuth bring the rider back to, keeping every flag.
+  const returnQuery = (() => {
+    const q = new URLSearchParams();
+    if (target !== "/") q.set("next", target);
+    if (embedMode) q.set("embed", "1");
+    if (pepTheme) q.set("theme", "pep");
+    const str = q.toString();
+    return str ? `?${str}` : "";
+  })();
+
+  /** Destinations with a query or hash (e.g. /embed/connect?h=…) are loaded as-is. */
+  async function goTo(dest: string) {
+    if (/[?#]/.test(dest)) {
+      window.location.replace(dest);
+      return;
+    }
+    await navigate({ to: dest, replace: true });
+  }
 
   // Once a session exists, claim any entries matching the ID number they gave
   // at sign-up, then continue into the app.
@@ -186,7 +216,7 @@ function AuthPage() {
 
     const pending = readPending(PENDING_ID_KEY);
     const pendingName = readPending(PENDING_NAME_KEY) ?? "";
-    const go = async () => navigate({ to: await crewDefaultTarget(target), replace: true });
+    const go = async () => goTo(await crewDefaultTarget(target));
     if (!pending) {
       clearPending();
       void go();
@@ -214,10 +244,7 @@ function AuthPage() {
     const result = await lovable.auth.signInWithOAuth(provider, {
       // Preserve where they were headed (e.g. an OAuth consent screen) across
       // the Google round-trip, otherwise they land back on the home page.
-      redirect_uri:
-        window.location.origin +
-        "/auth" +
-        (target !== "/" ? `?next=${encodeURIComponent(target)}` : ""),
+      redirect_uri: window.location.origin + "/auth" + returnQuery,
       ...(provider === "google" ? { extraParams: {
         // Always let people pick which Google account to use, so switching
         // or adding a second account never silently reuses the last one.
@@ -255,7 +282,7 @@ function AuthPage() {
 
       if (mode === "reset") {
         const { error: err } = await supabase.auth.resetPasswordForEmail(email.trim(), {
-          redirectTo: `${window.location.origin}/reset-password`,
+          redirectTo: `${window.location.origin}/reset-password${target !== "/" ? `?next=${encodeURIComponent(target)}` : ""}`,
         });
         if (err) throw err;
         setNotice("Check your inbox for a password reset link.");
@@ -271,9 +298,7 @@ function AuthPage() {
           email: email.trim(),
           password,
           options: {
-            emailRedirectTo:
-              window.location.origin +
-              (target !== "/" ? `/auth?next=${encodeURIComponent(target)}` : ""),
+            emailRedirectTo: window.location.origin + (returnQuery ? `/auth${returnQuery}` : ""),
             data: { full_name: fullName.trim() },
           },
         });
@@ -322,7 +347,7 @@ function AuthPage() {
           (data.user?.user_metadata?.["full_name"] as string | undefined) ?? null,
         );
         await saveCredential(signedInEmail, password);
-        navigate({ to: await crewDefaultTarget(target), replace: true });
+        await goTo(await crewDefaultTarget(target));
       }
 
     } catch (err) {
@@ -334,16 +359,48 @@ function AuthPage() {
 
   }
 
+  async function handleMagicLink(e: React.FormEvent) {
+    e.preventDefault();
+    const addr = email.trim();
+    if (!addr) return;
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    setNoAccount(false);
+    try {
+      const { error: err } = await supabase.auth.signInWithOtp({
+        email: addr,
+        options: { shouldCreateUser: false, emailRedirectTo: `${window.location.origin}/auth${returnQuery}` },
+      });
+      if (err) {
+        const res = await checkAccount({ data: { email: addr } }).catch(() => null);
+        if (res && !res.hasAccount) {
+          setNoAccount(true);
+          setHasEntries(res.hasEntries);
+          return;
+        }
+        throw err;
+      }
+      setLinkSent(true);
+      setNotice("Check your email, tap the link and the chat signs in by itself.");
+    } catch (err) {
+      setError((err as Error).message || "Something went wrong.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   const isSignup = mode === "signup";
+  const embedSimple = embedMode && mode === "signin";
 
   return (
-    <div className="grid min-h-screen place-items-center bg-secondary/40 px-6 py-10">
+    <div className="grid min-h-screen place-items-center bg-secondary/40 px-6 py-10" style={pepTheme ? embedThemeVars("pep") : undefined}>
       <div className="w-full max-w-sm rounded-3xl bg-card p-6 shadow-lg ring-1 ring-border">
         <div className="flex flex-col items-center text-center">
           <BrandMark size={56} />
           <p className="mt-3 text-[11px] font-bold uppercase tracking-[0.18em] text-ink-soft">Red Cherry Events</p>
           <h1 className="font-display text-2xl font-bold">
-            {isSignup ? "Create your Rider Hub account" : mode === "reset" ? "Reset your password" : "Sign in"}
+            {embedSimple ? "Sign in to chat about your entry" : isSignup ? "Create your Rider Hub account" : mode === "reset" ? "Reset your password" : "Sign in"}
           </h1>
         </div>
 
@@ -405,7 +462,26 @@ function AuthPage() {
         ) : null}
 
 
-        {mode !== "reset" ? <><Button
+        {embedSimple ? (
+          <>
+            {!inNativeApp ? (
+              <Button type="button" variant="outline" onClick={() => void handleSocial("google")} disabled={busy} className="mt-4 h-12 w-full gap-3 font-semibold">
+                <GoogleIcon />
+                Continue with Google
+              </Button>
+            ) : null}
+            <Button type="button" variant="outline" onClick={() => void handleSocial("apple")} disabled={busy} className="mt-2 h-12 w-full gap-3 font-semibold">
+              <AppleIcon />
+              Continue with Apple
+            </Button>
+            <div className="my-4 flex items-center gap-3">
+              <span className="h-px flex-1 bg-border" />
+              <span className="text-[10px] font-bold uppercase tracking-widest text-ink-soft">or use email</span>
+              <span className="h-px flex-1 bg-border" />
+            </div>
+          </>
+        ) : (
+        mode !== "reset" ? <><Button
           type="button"
           variant="outline"
           onClick={() => void handleSocial("apple")}
@@ -431,8 +507,33 @@ function AuthPage() {
           <span className="text-[10px] font-bold uppercase tracking-widest text-ink-soft">or use email</span>
           <span className="h-px flex-1 bg-border" />
         </div>
-        </> : <div className="h-4" />}
+        </> : <div className="h-4" />
+        )}
 
+        {embedSimple && !usePassword ? (
+          <form onSubmit={handleMagicLink} className="space-y-3">
+            <label className="block">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-ink-soft">Email</span>
+              <input
+                required
+                id="magic-email"
+                name="email"
+                type="email"
+                autoComplete="username email"
+                value={email}
+                onChange={(e) => { setEmail(e.target.value); setLinkSent(false); }}
+                placeholder="you@example.com"
+                className="mt-1 w-full rounded-lg border border-border bg-background px-3 py-2 text-sm"
+              />
+            </label>
+            <button type="submit" disabled={busy || linkSent} className="w-full rounded-xl cherry-gradient py-2.5 text-sm font-bold text-white disabled:opacity-60">
+              {busy ? "Please wait…" : linkSent ? "Link sent" : "Email me a sign-in link"}
+            </button>
+            <button type="button" className="w-full text-center text-[11px] font-semibold text-ink-soft underline" onClick={() => { setUsePassword(true); setError(null); setNotice(null); }}>
+              Use my password instead
+            </button>
+          </form>
+        ) : (
         <form onSubmit={handleEmail} className="space-y-3" method="post" action="#">
           {isSignup ? (
             <>
@@ -524,6 +625,7 @@ function AuthPage() {
                   : "Sign in"}
           </button>
         </form>
+        )}
 
         {noAccount ? (
           <div className="mt-3 rounded-xl bg-accent p-3 text-[12px] leading-snug text-cherry-deep ring-1 ring-border">
@@ -556,7 +658,18 @@ function AuthPage() {
           </p>
         ) : null}
 
-        {isSignup ? (
+        {embedSimple ? (
+          <div className="mt-4 flex items-center justify-between text-[11px] font-semibold text-ink-soft">
+            <button type="button" className="underline" onClick={() => { setMode("signup"); setError(null); setNotice(null); }}>
+              New here? Create an account
+            </button>
+            {usePassword ? (
+              <button type="button" className="underline" onClick={() => { setMode("reset"); setError(null); setNotice(null); }}>
+                Forgot password?
+              </button>
+            ) : null}
+          </div>
+        ) : isSignup ? (
           <p className="mt-4 border-t border-border pt-3 text-center text-[11px] font-semibold text-ink-soft">
             Already have an account?{" "}
             <button
