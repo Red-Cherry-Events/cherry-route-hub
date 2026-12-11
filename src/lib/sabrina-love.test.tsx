@@ -4,6 +4,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { KCA_URL } from "./sabrina-love";
 import { RaisedProgress, SlscKcaCard, formatRand } from "@/components/slsc-kca-card";
 import { KcaMatchBand } from "@/lib/email-templates/sabrina-love-brand";
+import { SabrinaLovePreEvent } from "@/lib/email-templates/sabrina-love-pre-event";
 
 const ENTRY_URL = "https://www.entryninja.com/events/83457-walk-surf-ski";
 
@@ -52,5 +53,14 @@ describe("Sabrina Love approved KCA campaign", () => {
 
   it("formats the animated Rand total with comma separators", () => {
     assert.equal(formatRand(1234567), "R1,234,567");
+  });
+
+  it("uses the website start times in the Day 1 invitation", () => {
+    const html = renderToStaticMarkup(<SabrinaLovePreEvent day={1} />);
+    assert.match(html, /07:30/);
+    assert.match(html, /08:00/);
+    assert.doesNotMatch(html, /08:30/);
+    assert.ok(html.indexOf("07:30") < html.indexOf("12km Surf Ski Single &amp; Double start"));
+    assert.ok(html.indexOf("08:00") < html.indexOf("4km Beach Walk starts"));
   });
 });

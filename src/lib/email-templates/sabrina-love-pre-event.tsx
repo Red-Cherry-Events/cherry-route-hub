@@ -42,8 +42,8 @@ const DAYS: Record<number, DayContent> = {
     photoAlt: 'Beach Walk and Surf Ski at Central Beach, Plettenberg Bay',
     intro: 'Kick off the Year of Joy on the beach. Paddlers take on a 12km surf ski from Central Beach to Robberg and back, while families walk 4km along the sand. Bring your wishing shells for the Sabrina Love wishing well on the route.',
     schedule: [
-      { time: '08:00', label: '12km Surf Ski Single & Double start', detail: 'Central Beach to Robberg and back' },
-      { time: '08:30', label: '4km Beach Walk starts', detail: 'Family friendly, bring your wishing shells' },
+      { time: '07:30', label: '12km Surf Ski Single & Double start', detail: 'Central Beach to Robberg and back' },
+      { time: '08:00', label: '4km Beach Walk starts', detail: 'Family friendly, bring your wishing shells' },
     ],
     entries: [
       { name: '12km Surf Ski Single', price: 'R450' },
