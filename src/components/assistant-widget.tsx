@@ -8,7 +8,7 @@ import { Link, useRouterState } from "@tanstack/react-router";
 import { ArrowRight, Bot, Check, Loader2, MessageSquareWarning, Send, Sparkles, X } from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
 import { submitFeedback } from "@/lib/feedback.functions";
-import { askAppBot } from "@/lib/app-bot.functions";
+import { askAppBot, sendAppQuestionToTeam } from "@/lib/app-bot.functions";
 import { AiConsentNotice, AiReplyNote, useAiConsent } from "@/lib/ai-consent";
 import { useSession, useIsAdmin } from "@/lib/auth";
 import { getSessionId } from "@/lib/analytics";
@@ -47,6 +47,7 @@ export function AssistantWidget() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const { user } = useSession();
   const ask = useServerFn(askAppBot);
+  const toTeam = useServerFn(sendAppQuestionToTeam);
   const ai = useAiConsent();
   const [pendingAiQ, setPendingAiQ] = useState<string | null>(null);
   const { isAdmin } = useIsAdmin();
@@ -152,9 +153,27 @@ export function AssistantWidget() {
   }, []);
 
 
+  async function sendToTeam(q: string) {
+    // "Not now" on the AI: the question still reaches the Red Cherry team, never the AI.
+    setMessages((m) => [...m, { role: "user", content: q }]);
+    setInput("");
+    let content = "Thanks, your question has gone to the Red Cherry team. Sign in so we can reply to you, or WhatsApp us for a quicker answer.";
+    try {
+      await toTeam({ data: { question: q } });
+    } catch (e) {
+      console.error("send to team failed", e);
+      content = "Sorry, that didn't send. Please try again in a moment.";
+    }
+    setMessages((m) => [...m, { role: "assistant", content }]);
+  }
+
   async function sendQuestion(qRaw: string, consented = false) {
     const q = qRaw.trim();
     if (!q || thinking) return;
+    if (!consented && ai.consent === "declined") {
+      void sendToTeam(q);
+      return;
+    }
     if (!consented && ai.consent !== "allowed") {
       // Nothing goes to the AI service until the rider allows it.
       setPendingAiQ(q);
@@ -451,7 +470,9 @@ export function AssistantWidget() {
           }}
           onDecline={() => {
             ai.decline();
+            const q = pendingAiQ;
             setPendingAiQ(null);
+            if (q) void sendToTeam(q);
           }}
         />
               <form

@@ -156,45 +156,61 @@ ${isStaff ? CONFIDENTIALITY_RULES_STAFF : CONFIDENTIALITY_RULES}`;
     const followUps = needsAdmin ? [] : parsed.followUps;
 
 
-    // Log EVERY assistant conversation — signed in or not, event-specific or
-    // general app help — so the team sees real usage in Admin → Bot log.
-    {
-      try {
-        const eventId = focusEventIds[0] ?? null;
-        const guestKey = userId ? null : crypto.randomUUID();
-
-        let query = supabaseAdmin.from("admin_qa_threads").select("id").limit(1);
-        query = eventId ? query.eq("event_id", eventId) : query.is("event_id", null);
-        query = userId ? query.eq("rider_user_id", userId) : query.eq("guest_key", guestKey as string);
-        const { data: existingRows } = await query;
-        let threadId = existingRows?.[0]?.id as string | undefined;
-        if (!threadId) {
-          const { data: created } = await supabaseAdmin
-            .from("admin_qa_threads")
-            .insert({
-              event_id: eventId,
-              rider_user_id: userId,
-              guest_key: guestKey,
-              wa_name: userId ? null : "Visitor (not signed in)",
-            })
-            .select("id")
-            .single();
-          threadId = created?.id as string | undefined;
-        }
-        if (threadId) {
-          await supabaseAdmin.from("admin_qa_messages").insert([
-            { thread_id: threadId, author_id: userId, body: data.question, is_admin_msg: false, is_bot: false },
-            { thread_id: threadId, author_id: null, body, is_admin_msg: false, is_bot: true },
-          ]);
-          await supabaseAdmin
-            .from("admin_qa_threads")
-            .update({ last_message_at: new Date().toISOString() })
-            .eq("id", threadId);
-        }
-      } catch (e) {
-        console.error("[app-bot] logging failed", e);
-      }
-    }
+    await logAssistantExchange(supabaseAdmin, focusEventIds[0] ?? null, userId, data.question, body);
 
     return { answer: body, needsAdmin, followUps };
+  });
+
+async function logAssistantExchange(
+  supabaseAdmin: any,
+  eventId: string | null,
+  userId: string | null,
+  question: string,
+  reply: string | null,
+) {
+  // Log EVERY assistant conversation, signed in or not, so the team sees it in Admin → Bot log.
+  try {
+    let threadId: string | undefined;
+    if (userId) {
+      let query = supabaseAdmin.from("admin_qa_threads").select("id").limit(1).eq("rider_user_id", userId);
+      query = eventId ? query.eq("event_id", eventId) : query.is("event_id", null);
+      const { data: existingRows } = await query;
+      threadId = existingRows?.[0]?.id as string | undefined;
+    }
+    if (!threadId) {
+      const { data: created } = await supabaseAdmin
+        .from("admin_qa_threads")
+        .insert({
+          event_id: eventId,
+          rider_user_id: userId,
+          guest_key: userId ? null : crypto.randomUUID(),
+          wa_name: userId ? null : "Visitor (not signed in)",
+        })
+        .select("id")
+        .single();
+      threadId = created?.id as string | undefined;
+    }
+    if (!threadId) return;
+    const rows: any[] = [{ thread_id: threadId, author_id: userId, body: question, is_admin_msg: false, is_bot: false }];
+    if (reply) rows.push({ thread_id: threadId, author_id: null, body: reply, is_admin_msg: false, is_bot: true });
+    await supabaseAdmin.from("admin_qa_messages").insert(rows);
+    await supabaseAdmin.from("admin_qa_threads").update({ last_message_at: new Date().toISOString() }).eq("id", threadId);
+  } catch (e) {
+    console.error("[app-bot] logging failed", e);
+  }
+}
+
+/** Visitor said "Not now" to the AI: the question goes only to the Red Cherry team. */
+export const sendAppQuestionToTeam = createServerFn({ method: "POST" })
+  .inputValidator((input: unknown) =>
+    z.object({ question: z.string().trim().min(1).max(1000), eventId: z.string().uuid().optional() }).parse(input),
+  )
+  .handler(async ({ data }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { resolveOptionalUserId } = await import("@/lib/app-bot.server");
+    const { enforceRequestQuota } = await import("@/lib/request-quota.server");
+    const userId = await resolveOptionalUserId(getRequestHeader("authorization") ?? null);
+    await enforceRequestQuota("assistant-team", 20, userId);
+    await logAssistantExchange(supabaseAdmin, data.eventId ?? null, userId, data.question, null);
+    return { ok: true };
   });

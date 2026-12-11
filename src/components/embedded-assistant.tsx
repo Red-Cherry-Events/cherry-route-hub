@@ -18,7 +18,7 @@ import {
 } from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
 import { submitFeedback } from "@/lib/feedback.functions";
-import { askAppBot } from "@/lib/app-bot.functions";
+import { askAppBot, sendAppQuestionToTeam } from "@/lib/app-bot.functions";
 import { AiConsentNotice, AiReplyNote, useAiConsent } from "@/lib/ai-consent";
 import { getSessionId } from "@/lib/analytics";
 import { supabase } from "@/integrations/supabase/client";
@@ -59,6 +59,7 @@ type ChatMsg = { role: "user" | "assistant"; content: string; followUps?: string
 /** With `event`, the chat is scoped to one event and opened as a standalone page (/ask/$eventId). */
 export function EmbeddedAssistant({ event }: { event?: { id: string; name: string } } = {}) {
   const ask = useServerFn(askAppBot);
+  const toTeam = useServerFn(sendAppQuestionToTeam);
   const ai = useAiConsent();
   const [pendingAiQ, setPendingAiQ] = useState<string | null>(null);
 
@@ -90,9 +91,27 @@ export function EmbeddedAssistant({ event }: { event?: { id: string; name: strin
     listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: "smooth" });
   }, [messages, thinking]);
 
+  async function sendToTeam(q: string) {
+    // "Not now" on the AI: the question still reaches the Red Cherry team, never the AI.
+    setMessages((m) => [...m, { role: "user", content: q }]);
+    setInput("");
+    let content = "Thanks, your question has gone to the Red Cherry team. Sign in so we can reply to you, or WhatsApp us for a quicker answer.";
+    try {
+      await toTeam({ data: { question: q, ...(event ? { eventId: event.id } : {}) } });
+    } catch (e) {
+      console.error("send to team failed", e);
+      content = "Sorry, that didn't send. Please try again in a moment.";
+    }
+    setMessages((m) => [...m, { role: "assistant", content }]);
+  }
+
   async function sendQuestion(qRaw: string, consented = false) {
     const q = qRaw.trim();
     if (!q || thinking) return;
+    if (!consented && ai.consent === "declined") {
+      void sendToTeam(q);
+      return;
+    }
     if (!consented && ai.consent !== "allowed") {
       // Nothing goes to the AI service until the rider allows it.
       setPendingAiQ(q);
@@ -300,7 +319,9 @@ export function EmbeddedAssistant({ event }: { event?: { id: string; name: strin
           }}
           onDecline={() => {
             ai.decline();
+            const q = pendingAiQ;
             setPendingAiQ(null);
+            if (q) void sendToTeam(q);
           }}
         />
         <form
