@@ -134,8 +134,6 @@ function AuthPage() {
   const { next, email: emailParam, add, deleted, disconnectApple, watch, embed, theme } = Route.useSearch();
   const pepTheme = embedMode_(embed) && theme === "pep";
   const embedMode = embed === 1 || embed === "1" || embed === true;
-  const [usePassword, setUsePassword] = useState(false);
-  const [linkSent, setLinkSent] = useState(false);
   const navigate = useNavigate();
   const [busy, setBusy] = useState(false);
   const inNativeApp = useInNativeApp();
@@ -337,6 +335,9 @@ function AuthPage() {
               /* fall through to the normal error */
             }
           }
+          if (/invalid login credentials/i.test(err.message)) {
+            throw new Error("That password doesn't match this account. Check it, or tap \"Forgot password?\" to set a new one.");
+          }
           throw err;
         }
         // Offer the browser/keychain a save, then move on ourselves rather than
@@ -357,37 +358,6 @@ function AuthPage() {
       setBusy(false);
     }
 
-  }
-
-  async function handleMagicLink(e: React.FormEvent) {
-    e.preventDefault();
-    const addr = email.trim();
-    if (!addr) return;
-    setBusy(true);
-    setError(null);
-    setNotice(null);
-    setNoAccount(false);
-    try {
-      const { error: err } = await supabase.auth.signInWithOtp({
-        email: addr,
-        options: { shouldCreateUser: false, emailRedirectTo: `${window.location.origin}/auth${returnQuery}` },
-      });
-      if (err) {
-        const res = await checkAccount({ data: { email: addr } }).catch(() => null);
-        if (res && !res.hasAccount) {
-          setNoAccount(true);
-          setHasEntries(res.hasEntries);
-          return;
-        }
-        throw err;
-      }
-      setLinkSent(true);
-      setNotice("Check your email, tap the link and the chat signs in by itself.");
-    } catch (err) {
-      setError((err as Error).message || "Something went wrong.");
-    } finally {
-      setBusy(false);
-    }
   }
 
   const isSignup = mode === "signup";
@@ -510,30 +480,6 @@ function AuthPage() {
         </> : <div className="h-4" />
         )}
 
-        {embedSimple && !usePassword ? (
-          <form onSubmit={handleMagicLink} className="space-y-3">
-            <label className="block">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-ink-soft">Email</span>
-              <input
-                required
-                id="magic-email"
-                name="email"
-                type="email"
-                autoComplete="username email"
-                value={email}
-                onChange={(e) => { setEmail(e.target.value); setLinkSent(false); }}
-                placeholder="you@example.com"
-                className="mt-1 w-full rounded-lg border border-border bg-background px-3 py-2 text-sm"
-              />
-            </label>
-            <button type="submit" disabled={busy || linkSent} className="w-full rounded-xl cherry-gradient py-2.5 text-sm font-bold text-white disabled:opacity-60">
-              {busy ? "Please wait…" : linkSent ? "Link sent" : "Email me a sign-in link"}
-            </button>
-            <button type="button" className="w-full text-center text-[11px] font-semibold text-ink-soft underline" onClick={() => { setUsePassword(true); setError(null); setNotice(null); }}>
-              Use my password instead
-            </button>
-          </form>
-        ) : (
         <form onSubmit={handleEmail} className="space-y-3" method="post" action="#">
           {isSignup ? (
             <>
@@ -585,7 +531,10 @@ function AuthPage() {
               name="email"
               type="email"
               /* username + email so Chrome / Google Password Manager offers saved logins */
-              autoComplete="username email"
+              autoComplete="username"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="you@example.com"
@@ -625,7 +574,6 @@ function AuthPage() {
                   : "Sign in"}
           </button>
         </form>
-        )}
 
         {noAccount ? (
           <div className="mt-3 rounded-xl bg-accent p-3 text-[12px] leading-snug text-cherry-deep ring-1 ring-border">
@@ -663,11 +611,9 @@ function AuthPage() {
             <button type="button" className="underline" onClick={() => { setMode("signup"); setError(null); setNotice(null); }}>
               New here? Create an account
             </button>
-            {usePassword ? (
-              <button type="button" className="underline" onClick={() => { setMode("reset"); setError(null); setNotice(null); }}>
-                Forgot password?
-              </button>
-            ) : null}
+            <button type="button" className="underline" onClick={() => { setMode("reset"); setError(null); setNotice(null); }}>
+              Forgot password?
+            </button>
           </div>
         ) : isSignup ? (
           <p className="mt-4 border-t border-border pt-3 text-center text-[11px] font-semibold text-ink-soft">

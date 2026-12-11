@@ -105,6 +105,10 @@ function ResetPasswordPage() {
         } else setError(err.message);
         return;
       }
+      try {
+        const Ctor = (window as unknown as { PasswordCredential?: new (d: { id: string; password: string; name: string }) => Credential }).PasswordCredential;
+        if (Ctor && navigator.credentials?.store) await navigator.credentials.store(new Ctor({ id: accountEmail, password, name: accountEmail }));
+      } catch { /* Safari shows its own save prompt */ }
       setDone(true);
       setTimeout(() => navigate({ to: next ?? "/", replace: true }), 1200);
     } catch {
@@ -141,13 +145,14 @@ function ResetPasswordPage() {
         ) : (
           <form onSubmit={submit} className="mt-5 space-y-3">
             <p className="break-all text-center text-sm text-muted-foreground">{accountEmail}</p>
-            <input type="email" name="email" autoComplete="username" value={accountEmail ?? ""} readOnly hidden />
+            <input type="email" name="email" autoComplete="username" value={accountEmail ?? ""} readOnly tabIndex={-1} aria-hidden="true" className="sr-only" />
             <label className="block">
               <span className="text-[11px] font-bold uppercase tracking-wider text-ink-soft">New password</span>
               <input
                 required
                 type="password"
                 minLength={8}
+                name="new-password"
                 autoComplete="new-password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
