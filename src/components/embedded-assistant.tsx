@@ -73,6 +73,8 @@ export function EmbeddedAssistant({ event }: { event?: { id: string; name: strin
   const inputRef = useRef<HTMLInputElement | null>(null);
 
   const [signedInEmail, setSignedInEmail] = useState<string | null>(null);
+  const [replayAfterSignIn, setReplayAfterSignIn] = useState(false);
+  const openSignIn = () => window.open("/embed/connect", "rce-embed-connect", "width=480,height=720");
   useEffect(() => {
     void supabase.auth.getSession().then(({ data }) => setSignedInEmail(data.session?.user.email ?? null));
     const onMsg = async (e: MessageEvent) => {
@@ -82,10 +84,20 @@ export function EmbeddedAssistant({ event }: { event?: { id: string; name: strin
         refresh_token: String(e.data.refresh_token),
       });
       setSignedInEmail(data.session?.user.email ?? null);
+      if (data.session) setReplayAfterSignIn(true);
     };
     window.addEventListener("message", onMsg);
     return () => window.removeEventListener("message", onMsg);
   }, []);
+
+  // After signing in from the chat, ask the last question again so the answer uses their account.
+  useEffect(() => {
+    if (!replayAfterSignIn || thinking) return;
+    setReplayAfterSignIn(false);
+    const lastQ = [...messages].reverse().find((m) => m.role === "user")?.content;
+    if (lastQ) void sendQuestion(lastQ);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [replayAfterSignIn, thinking]);
 
   useEffect(() => {
     listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: "smooth" });
@@ -225,6 +237,18 @@ export function EmbeddedAssistant({ event }: { event?: { id: string; name: strin
                   components={{
                     a: ({ href, children }) => {
                       const to = typeof href === "string" ? href : "";
+                      if (to === "/auth" || to.startsWith("/auth?") || to.startsWith("/auth#")) {
+                        return (
+                          <button
+                            type="button"
+                            onClick={openSignIn}
+                            className="inline-flex max-w-full items-center gap-1 rounded-full bg-cherry px-3 py-1 text-xs font-semibold !text-white no-underline"
+                          >
+                            <span className="line-clamp-1">{children}</span>
+                            <ArrowRight className="h-3 w-3 shrink-0" />
+                          </button>
+                        );
+                      }
                       if (to.startsWith("/")) {
                         const url = `${typeof window !== "undefined" ? window.location.origin : ""}${to}`;
                         return (
@@ -296,9 +320,7 @@ export function EmbeddedAssistant({ event }: { event?: { id: string; name: strin
           <p className="pt-1 text-center text-[11px] text-ink-soft">
             <button
               type="button"
-              onClick={() =>
-                window.open("/embed/connect", "rce-embed-connect", "width=480,height=720")
-              }
+              onClick={openSignIn}
               className="font-bold text-cherry underline underline-offset-2"
             >
               Sign in
