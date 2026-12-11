@@ -5,7 +5,7 @@ export const APP_HELP_TEXT = `RED CHERRY RIDER HUB — HOW THE APP WORKS
 
 General
 - The Rider Hub is Red Cherry Events' app for riders, spectators and crew. It works on any phone browser and can be installed to the home screen.
-- Install it: on iPhone open it in Safari, tap the Share button, then "Add to Home Screen". On Android tap the browser menu and "Install app" / "Add to Home screen".
+- Install it: on iPhone download "Rider Hub" free from the App Store (https://apps.apple.com/za/app/rider-hub/id6827994797). On Android tap the browser menu and "Install app" / "Add to Home screen".
 - Bottom navigation: Home, Events Hub (your events), Feed (news), Track riders, Profile.
 
 Home

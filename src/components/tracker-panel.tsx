@@ -1,3 +1,4 @@
+import { APP_STORE_URL } from "@/lib/app-store";
 // Rider tracker + SOS panel. Rendered inside a My Event page when the event is live.
 // Shares GPS every 10s while riding (60s after 5 min stopped), buffers points
 // locally (offline-safe), and can start hands-free for entered riders.
@@ -856,12 +857,12 @@ export function TrackerPanel({
             <div className="flex items-center gap-2">
               <Smartphone className="h-4 w-4 text-amber-700" />
               <p className="text-xs font-bold text-amber-900">
-                Add the Rider Hub to your home screen first
+                {isIos() ? "Get the Rider Hub app first" : "Add the Rider Hub to your home screen first"}
               </p>
             </div>
             <p className="mt-1 text-xs text-amber-900/90">
               {isIos()
-                ? "In Safari, tap the Share button and choose “Add to Home Screen”, then open the Rider Hub from that icon. Without it, iPhone stops your tracking a few seconds after the screen locks."
+                ? <>Download the free <a href={APP_STORE_URL} target="_blank" rel="noopener noreferrer" className="font-bold underline">Rider Hub app on the App Store</a> and start tracking from there. In Safari, iPhone stops your tracking a few seconds after the screen locks.</>
                 : "Open your browser menu and choose “Install app” / “Add to Home screen”, then start tracking from that icon. Without it your phone may pause tracking when the screen locks."}
             </p>
           </div>

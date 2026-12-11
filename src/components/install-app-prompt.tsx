@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { APP_STORE_URL } from "@/lib/app-store";
 import { Download, Share, PlusSquare, X } from "lucide-react";
 
 import { useSession } from "@/lib/auth";
@@ -66,7 +67,11 @@ export function InstallAppPrompt() {
   }
 
   async function install() {
-    if (ios || !deferred) {
+    if (ios) {
+      window.open(APP_STORE_URL, "_blank", "noopener");
+      return;
+    }
+    if (!deferred) {
       setShowIosSheet(true);
       return;
     }
@@ -102,7 +107,7 @@ export function InstallAppPrompt() {
               <p className="font-display text-base font-bold">Get the Rider Hub app</p>
               <p className="mt-0.5 text-xs opacity-75">
                 {ios
-                  ? "Add it to your home screen in 3 quick taps"
+                  ? "Free on the App Store for iPhone"
                   : "Race-day alerts, routes and your entry — one tap away"}
               </p>
             </div>
@@ -113,7 +118,7 @@ export function InstallAppPrompt() {
             onClick={install}
             className="mt-3.5 w-full rounded-2xl bg-cherry py-3 text-sm font-bold text-white"
           >
-            {ios ? "Show me how" : "Install the app"}
+            {ios ? "Download on the App Store" : "Install the app"}
           </button>
           <button
             type="button"

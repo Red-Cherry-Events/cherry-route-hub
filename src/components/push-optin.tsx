@@ -1,5 +1,6 @@
+import { APP_STORE_URL } from "@/lib/app-store";
 import { useEffect, useState } from "react";
-import { Bell, BellOff, Share, X } from "lucide-react";
+import { Bell, BellOff, X } from "lucide-react";
 import { toast } from "sonner";
 
 import {
@@ -71,8 +72,9 @@ export function PushOptIn({ compact = false }: { compact?: boolean }) {
           <p className="font-display text-sm font-bold">Get race-day alerts</p>
           {needsInstall ? (
             <p className="mt-1 text-xs leading-relaxed text-ink-soft">
-              On iPhone, tap <Share className="inline h-3 w-3" /> <b>Share</b> then{" "}
-              <b>Add to Home Screen</b>, open the Rider Hub from your home screen and turn alerts on there.
+              On iPhone, download the free{" "}
+              <a href={APP_STORE_URL} target="_blank" rel="noopener noreferrer" className="font-bold text-cherry underline">Rider Hub app on the App Store</a>{" "}
+              and turn alerts on there.
             </p>
           ) : (
             <p className="mt-1 text-xs leading-relaxed text-ink-soft">
