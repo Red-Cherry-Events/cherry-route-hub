@@ -57,8 +57,8 @@ const Email = ({ firstName, unsubscribeUrl, now }: Props) => {
 
       <GravDuroSection label="The format" title="Race the stages. Ride the rest.">
         <Text style={gdBody}>
-          GravDuro is gravel meets enduro. Only the timed stages count. The liaison sections between them are social, unmarked and followed on GPS, so you
-          can regroup, refuel and ride with your mates.
+          GravDuro is gravel meets enduro. Only the timed stages count. The liaison sections between them are untimed and social, so you can regroup,
+          refuel and ride with your mates. The whole route is marked, stages and liaisons, and you get the GPS files too.
         </Text>
         <Text style={gdBody}>
           Choose <strong style={gdStrong}>6 timed stages over {GRAVDURO.six.km} km</strong> or <strong style={gdStrong}>4 timed stages over {GRAVDURO.four.km} km</strong>.

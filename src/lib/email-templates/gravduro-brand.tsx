@@ -73,6 +73,8 @@ export const GRAVDURO = {
   ],
   includes: [
     '4 or 6 timed stages',
+    'A fully marked route',
+    'GPS route files, sent in race week',
     'Houw Hoek pie at the finish',
     'Wildwood organic yerba maté',
     'Full medical support',

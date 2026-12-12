@@ -21,3 +21,5 @@
 - The app assistant's Past chats folder reads the rider's own logged admin_qa messages via listMyAssistantChats, split into chats by a one-hour gap (tested assistant-chat-history.ts); no separate chat store.
 
 - GravDuro website sign-ups get the GravDuro-branded welcome (gravduro-signup-confirmation, with unsubscribe link) and, through an interest-audience workflow step with template 'rce-cycling-calendar', the RCE cycling calendar built at send time from published public cycling events in the event's year that have not started yet.
+
+- GravDuro copy: the whole route (timed stages and liaisons) is marked and entered riders get the GPS files in race week; never call liaisons unmarked or GPS-only.
