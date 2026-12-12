@@ -3,6 +3,7 @@
 // one. An hourly job sends whatever is due, one email per address per step.
 import { EmailAPIError } from "@lovable.dev/email-js";
 
+import { buildCyclingCalendar, sastDay, type CalendarSourceEvent } from "./cycling-calendar";
 import { normaliseBlocks } from "./email-blocks";
 import { sendTemplateEmail } from "./email-templates/send-email";
 import { absoluteLogo, loadPromoRows, offersForEvent } from "./entry-welcome.server";
@@ -133,6 +134,28 @@ async function loadRecipients(admin: AnyClient, eventId: string, audience: Campa
   return mergeAudiences(entrants, interest, audience) as Recipient[];
 }
 
+/** One lazy event read per queue run, also reused by preview and test sends. */
+export function cyclingCalendarLoader(admin: AnyClient): () => Promise<CalendarSourceEvent[]> {
+  let pending: Promise<CalendarSourceEvent[]> | undefined;
+  return () => pending ??= (async () => {
+    const { data, error } = await admin.from("events")
+      .select("id, name, discipline, event_type, event_date, days, location, lifecycle, is_public, is_review_event, dates_tbc, website_url, entry_ninja_url")
+      .eq("lifecycle", "published").order("id").limit(10000);
+    if (error) throw new Error(error.message);
+    return (data ?? []) as CalendarSourceEvent[];
+  })();
+}
+
+export async function workflowCyclingCalendarData(
+  event: { id: string; event_date?: string | null },
+  loadEvents: () => Promise<CalendarSourceEvent[]>,
+  now = new Date(),
+) {
+  const date = event.event_date ? new Date(event.event_date) : now;
+  const year = Number(sastDay(Number.isNaN(date.getTime()) ? now : date).slice(0, 4));
+  return { year, events: buildCyclingCalendar(await loadEvents(), { year, now, currentEventId: event.id }) };
+}
+
 export async function sendWorkflowEmail(
   admin: AnyClient,
   opts: {
@@ -148,6 +171,7 @@ export async function sendWorkflowEmail(
     /** Interest-list recipients get a one-click unsubscribe link in the footer. */
     unsubscribeUrl?: string | null;
     record?: boolean;
+    loadCalendarEvents?: () => Promise<CalendarSourceEvent[]>;
   },
 ): Promise<"sent" | "suppressed"> {
   const { event, step } = opts;
@@ -155,6 +179,22 @@ export async function sendWorkflowEmail(
   const isPePlettExtras = step.template_name === "pe-plett-extras";
   const isSeaToSeaReminder = step.template_name === "sea-to-sea-pre-event-reminder";
   const isSeaToSea = step.template_name === "sea-to-sea-pre-event" || isSeaToSeaReminder;
+  if (step.template_name === "rce-cycling-calendar") {
+    const calendar = await workflowCyclingCalendarData(event, opts.loadCalendarEvents ?? cyclingCalendarLoader(admin));
+    const result = await sendTemplateEmail("rce-cycling-calendar", opts.to, {
+      idempotencyKey: `workflow-${opts.stepId}-rce-cycling-calendar-${opts.to}`,
+      replyTo: "team@redcherryevents.co.za",
+      templateData: { firstName: firstName(opts.name), ...calendar, unsubscribeUrl: opts.unsubscribeUrl ?? null },
+    });
+    if (opts.record !== false) {
+      const { error } = await admin.from("event_email_sends").upsert(
+        { step_id: opts.stepId, campaign_id: opts.campaignId, event_id: event.id, email: opts.to, status: result.sent ? "sent" : "suppressed" },
+        { onConflict: "step_id,email" },
+      );
+      if (error) throw new Error(error.message);
+    }
+    return result.sent ? "sent" : "suppressed";
+  }
   if (step.template_name === "event-thank-you") {
     const { buildThankYouPeople } = await import("./event-thank-you.server");
     const people = await buildThankYouPeople(admin, event.id, opts.to, { sampleIfEmpty: opts.record === false });
@@ -266,6 +306,7 @@ export async function processDueWorkflowEmails(
   };
 
   const now = new Date();
+  const loadCalendarEvents = cyclingCalendarLoader(admin);
   if (!opts.ignoreWindow) {
     const hour = saHour(now);
     if (hour < SEND_FROM_HOUR || hour >= SEND_TO_HOUR) return out;
@@ -389,6 +430,7 @@ export async function processDueWorkflowEmails(
           const r = await sendWorkflowEmail(admin, {
             campaignId: campaign.id,
             stepId: step.id,
+            loadCalendarEvents,
             event,
             step,
             to: rider.email,

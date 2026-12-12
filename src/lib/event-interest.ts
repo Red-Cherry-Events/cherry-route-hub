@@ -3,9 +3,14 @@
 
 import { ICE_EVENT_ID } from "./ice-interest";
 
-/** ICE has its own branded confirmation; all other events use the shared template. */
-export function eventInterestTemplate(eventId: string) {
-  return eventId === ICE_EVENT_ID ? "ice-signup-confirmation" : "event-interest-confirmation";
+/** Select the event's branded confirmation without changing its signup identity. */
+export function eventInterestTemplate(event: { id: string; name: string; website_url?: string | null }) {
+  if (event.id === ICE_EVENT_ID) return "ice-signup-confirmation";
+  let host = "";
+  try { host = new URL(event.website_url ?? "").hostname.toLowerCase().replace(/^www\./, ""); } catch { /* name fallback */ }
+  return host === "gravduro.co.za" || /grav\s*duro/i.test(event.name)
+    ? "gravduro-signup-confirmation"
+    : "event-interest-confirmation";
 }
 
 export function normaliseEmail(email: string): string {

@@ -88,6 +88,8 @@ function EmailBuilderPage() {
 
   const data = q.data as any;
   const eventId = data?.event?.id as string | undefined;
+  const templateName = (data?.step?.templateName ?? "event-update") as "event-update" | "pe-plett-extras" | "rce-cycling-calendar";
+  const calendarTemplate = templateName === "rce-cycling-calendar";
   const stepTheme = (data?.step?.theme ?? null) as string | null;
   const published = !!data?.step?.enabled;
 
@@ -111,8 +113,8 @@ function EmailBuilderPage() {
 
   // Live preview: rendered by the same code that sends the real email.
   const previewKey = useMemo(
-    () => JSON.stringify({ subject, heading, bannerUrl, ctaLabel, ctaUrl, blocks, stepTheme }),
-    [subject, heading, bannerUrl, ctaLabel, ctaUrl, blocks, stepTheme],
+    () => JSON.stringify({ subject, heading, bannerUrl, ctaLabel, ctaUrl, blocks, stepTheme, templateName }),
+    [subject, heading, bannerUrl, ctaLabel, ctaUrl, blocks, stepTheme, templateName],
   );
 
   useEffect(() => {
@@ -121,7 +123,7 @@ function EmailBuilderPage() {
     const t = setTimeout(async () => {
       try {
         const r: any = await renderPreview({
-          data: { eventId, subject, heading, bannerUrl, blocks, body: blocksToPlainText(blocks), ctaLabel, ctaUrl, theme: stepTheme },
+          data: { eventId, templateName, subject, heading, bannerUrl, blocks, body: blocksToPlainText(blocks), ctaLabel, ctaUrl, theme: stepTheme },
         });
         if (!cancelled) setHtml(r.html ?? "");
       } catch {
@@ -181,7 +183,7 @@ function EmailBuilderPage() {
   };
 
   const persist = async (enabled?: boolean) => {
-    if (!subject.trim()) {
+    if (!calendarTemplate && !subject.trim()) {
       toast.error("The email needs a subject line");
       return;
     }
@@ -192,6 +194,7 @@ function EmailBuilderPage() {
           id: stepId,
           campaignId: data.step.campaignId,
           subject,
+          templateName,
           heading,
           body: blocksToPlainText(blocks),
           blocks,
@@ -265,10 +268,11 @@ function EmailBuilderPage() {
         </div>
       </header>
 
+      {calendarTemplate ? <p className="text-sm text-ink-soft">RCE cycling calendar (GravDuro sign-up follow-up). This template supplies its own subject, heading and body. The preview uses the current event calendar.</p> : null}
       <section className="grid gap-3 rounded-2xl border border-border bg-card p-4 md:grid-cols-2">
         <label className="text-xs font-semibold text-ink-soft">
           Subject line
-          <input className={`${input} mt-1`} value={subject} onChange={(e) => { setSubject(e.target.value); setDirty(true); }} />
+          <input disabled={calendarTemplate} className={`${input} mt-1`} value={subject} onChange={(e) => { setSubject(e.target.value); setDirty(true); }} />
         </label>
         <label className="text-xs font-semibold text-ink-soft">
           When it goes out
@@ -282,7 +286,7 @@ function EmailBuilderPage() {
         </label>
         <label className="text-xs font-semibold text-ink-soft">
           Headline at the top (optional)
-          <input className={`${input} mt-1`} value={heading} onChange={(e) => { setHeading(e.target.value); setDirty(true); }} />
+          <input disabled={calendarTemplate} className={`${input} mt-1`} value={heading} onChange={(e) => { setHeading(e.target.value); setDirty(true); }} />
         </label>
         <label className="text-xs font-semibold text-ink-soft">
           Top picture link (optional — the event cover is used otherwise)
@@ -291,7 +295,7 @@ function EmailBuilderPage() {
       </section>
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-        <div className="space-y-4">
+        <div className="space-y-4" hidden={calendarTemplate}>
           <section className="rounded-2xl border border-border bg-card p-4">
             <p className="text-xs font-bold uppercase tracking-widest text-ink-soft">Add to the email</p>
             <div className="mt-2 flex flex-wrap gap-2">

@@ -6,6 +6,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Mail, Play, Pause, Plus, Send, Trash2, Clock, Download } from "lucide-react";
 import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
 import { EverlyticPanel } from "@/components/everlytic-panel";
 
 import {
@@ -385,6 +386,7 @@ interface StepPayload {
   bannerUrl?: string | null;
   imageUrls?: string[];
   delayHours: number;
+  templateName?: "event-update" | "pe-plett-extras" | "rce-cycling-calendar";
 }
 
 function CampaignCard({
@@ -519,6 +521,8 @@ function StepEditor({
   onCancel?: () => void;
 }) {
   const [open, setOpen] = useState(!step);
+  const [templateName, setTemplateName] = useState<NonNullable<StepPayload["templateName"]>>(step?.template_name ?? "event-update");
+  const calendarTemplate = templateName === "rce-cycling-calendar";
   const [subject, setSubject] = useState(step?.subject ?? "");
   const [heading, setHeading] = useState(step?.heading ?? "");
   const [body, setBody] = useState(step?.body ?? "");
@@ -535,6 +539,7 @@ function StepEditor({
       await onSave({
         ...(step?.id ? { id: step.id } : {}),
         subject,
+        templateName,
         heading,
         body,
         ctaLabel,
@@ -621,8 +626,18 @@ function StepEditor({
   return (
     <div className="space-y-3">
       <p className="text-xs font-semibold uppercase tracking-wide text-ink-soft">Email {index}</p>
+      <label className="block text-xs font-semibold text-ink-soft">
+        Template
+        <select aria-label="Template" className={input} value={templateName} onChange={(e) => setTemplateName(e.target.value as NonNullable<StepPayload["templateName"]>)}>
+          <option value="event-update">Event update</option>
+          <option value="pe-plett-extras">PE Plett booked extras</option>
+          <option value="rce-cycling-calendar">RCE cycling calendar (GravDuro sign-up follow-up)</option>
+          {!["event-update", "pe-plett-extras", "rce-cycling-calendar"].includes(templateName) ? <option value={templateName}>{templateName}</option> : null}
+        </select>
+      </label>
+      {calendarTemplate ? <p className="text-xs text-ink-soft">This template supplies its own subject, heading and body. The calendar is built when the email is sent.</p> : null}
       <div className="grid gap-3 md:grid-cols-2">
-        <input className={input} placeholder="Subject line" value={subject} onChange={(e) => setSubject(e.target.value)} />
+        <input disabled={calendarTemplate} className={input} placeholder="Subject line" value={subject} onChange={(e) => setSubject(e.target.value)} />
         <select className={input} value={delayHours} onChange={(e) => setDelayHours(Number(e.target.value))}>
           {DELAYS.map((d) => (
             <option key={d.hours} value={d.hours}>
@@ -631,9 +646,10 @@ function StepEditor({
           ))}
         </select>
       </div>
-      <input className={input} placeholder="Headline in the email (optional)" value={heading} onChange={(e) => setHeading(e.target.value)} />
+      <input disabled={calendarTemplate} className={input} placeholder="Headline in the email (optional)" value={heading} onChange={(e) => setHeading(e.target.value)} />
       <textarea
         className={`${input} min-h-40`}
+        disabled={calendarTemplate}
         placeholder="Write the email. Leave a blank line between paragraphs."
         value={body}
         onChange={(e) => setBody(e.target.value)}
@@ -655,13 +671,12 @@ function StepEditor({
         onChange={(e) => setImageText(e.target.value)}
       />
       <div className="flex gap-2">
-        <button
-          disabled={busy || !subject.trim()}
+        <Button
+          disabled={busy || (!calendarTemplate && !subject.trim())}
           onClick={() => void save()}
-          className="rounded-lg bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground disabled:opacity-50"
         >
           Save email
-        </button>
+        </Button>
         {step ? (
           <button onClick={() => setOpen(false)} className="rounded-lg border border-border px-3 py-2 text-xs font-semibold">
             Cancel

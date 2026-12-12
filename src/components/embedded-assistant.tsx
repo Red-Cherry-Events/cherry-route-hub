@@ -107,7 +107,7 @@ function writeHandoff(v: Handoff | null) {
   }
 }
 
-export type AssistantTheme = "pep";
+export type AssistantTheme = "pep" | "gravduro";
 
 /**
  * With `event`, the chat is scoped to one event. On the standalone /ask/$eventId
@@ -125,6 +125,7 @@ export function EmbeddedAssistant({
   const ai = useAiConsent();
   const storageKey = `rca-chat:${event?.id ?? "global"}`;
   const pep = theme === "pep";
+  const gravduro = theme === "gravduro";
 
   const [pendingAiQ, setPendingAiQ] = useState<string | null>(null);
   const [messages, setMessages] = useState<ChatMsg[]>([]);
@@ -356,9 +357,11 @@ export function EmbeddedAssistant({
     }
   }
 
-  const title = pep ? "Ask PE PLETT" : event ? `Ask about ${event.name}` : "Ask Red Cherry";
-  const subtitle = pep ? "Times, routes, packing, your entry" : event ? "Times, parking, routes, your entry" : <>App help &amp; event questions</>;
-  const greeting = event
+  const title = gravduro ? "Ask GravDuro" : pep ? "Ask PE PLETT" : event ? `Ask about ${event.name}` : "Ask Red Cherry";
+  const subtitle = gravduro ? "Stages, times, entries, the Kop" : pep ? "Times, routes, packing, your entry" : event ? "Times, parking, routes, your entry" : <>App help &amp; event questions</>;
+  const greeting = gravduro
+    ? "Hi 👋 I'm the GravDuro assistant. Ask me about the route, the timed stages, race-day times or your own entry."
+    : event
     ? `Hi 👋 I'm the ${pep ? "M&G Investments PE PLETT" : event.name} assistant. Ask me about times, routes, packing or your own entry.`
     : GREETING;
 
@@ -373,7 +376,7 @@ export function EmbeddedAssistant({
           ) : null}
           <span
             className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-cherry text-white"
-            style={pep ? { backgroundColor: "#73C26D", color: "#043E40" } : undefined}
+            style={pep ? { backgroundColor: "#73C26D", color: "#043E40" } : gravduro ? { backgroundColor: "var(--primary)", color: "var(--primary-foreground)" } : undefined}
           >
             <Sparkles className="h-4 w-4" />
           </span>

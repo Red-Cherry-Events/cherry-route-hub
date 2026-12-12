@@ -470,6 +470,13 @@
       "when": 1797014754144,
       "tag": "0066_embed_handoffs",
       "breakpoints": true
+    },
+    {
+      "idx": 67,
+      "version": "7",
+      "when": 1797051429999,
+      "tag": "0067_allow_rce_cycling_calendar_template",
+      "breakpoints": true
     }
   ]
 }

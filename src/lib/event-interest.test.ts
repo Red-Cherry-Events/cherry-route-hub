@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { interestConfirmationKey, mergeAudiences, normaliseEmail, renewedInterestConsent } from './event-interest';
+import { eventInterestTemplate, interestConfirmationKey, mergeAudiences, normaliseEmail, renewedInterestConsent } from './event-interest';
 
 it('explicit repeat consent clears the event unsubscribe and renews consent time', () => {
   const now = '2026-11-01T07:22:00.000Z';
@@ -11,6 +11,20 @@ it('rejoining gets one new confirmation, ordinary duplicates keep the original k
   assert.equal(interestConfirmationKey('signup-1', null), 'event-interest-confirm-signup-1');
   assert.equal(interestConfirmationKey('signup-1', '2026-10-31T10:00:00Z'), 'event-interest-confirm-signup-1-rejoin-2026-10-31T10:00:00Z');
   assert.notEqual(interestConfirmationKey('signup-1', '2026-10-31T10:00:00Z'), interestConfirmationKey('signup-1', '2026-11-01T07:00:00Z'));
+});
+
+it('GravDuro host selects the branded welcome, ignoring www', () => {
+  assert.equal(eventInterestTemplate({ id: 'gd', name: 'Event', website_url: 'https://www.gravduro.co.za/news' }), 'gravduro-signup-confirmation');
+  assert.equal(eventInterestTemplate({ id: 'gd', name: 'Event', website_url: 'https://gravduro.co.za' }), 'gravduro-signup-confirmation');
+});
+it('GravDuro name selects the branded welcome even without a valid website', () => {
+  assert.equal(eventInterestTemplate({ id: 'gd', name: 'Grav Duro 2027', website_url: 'invalid' }), 'gravduro-signup-confirmation');
+});
+it('ICE keeps its branded welcome even when the name matches GravDuro', () => {
+  assert.equal(eventInterestTemplate({ id: 'f046ce38-e687-4038-959d-271ba20825f0', name: 'GravDuro' }), 'ice-signup-confirmation');
+});
+it('generic events keep their existing welcome', () => {
+  assert.equal(eventInterestTemplate({ id: 'other', name: 'Other event', website_url: 'https://gravduro.co.za.attacker.test' }), 'event-interest-confirmation');
 });
 
 const entrants = [

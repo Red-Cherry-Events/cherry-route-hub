@@ -220,7 +220,7 @@ export const saveWorkflowStep = createServerFn({ method: "POST" })
       delayHours: number;
       position?: number;
       enabled?: boolean;
-      templateName?: "event-update" | "pe-plett-extras";
+      templateName?: "event-update" | "pe-plett-extras" | "rce-cycling-calendar";
       /** Fixed send time (ISO). When set, the step goes out once this passes. */
       sendAt?: string | null;
       /** Per-event brand, e.g. "ice". */
@@ -230,11 +230,11 @@ export const saveWorkflowStep = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     await assertAdmin(context as any);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    if (!data.subject.trim()) throw new Error("The email needs a subject line");
+    if (data.templateName !== "rce-cycling-calendar" && !data.subject.trim()) throw new Error("The email needs a subject line");
 
     const sendAt = data.sendAt && !Number.isNaN(new Date(data.sendAt).getTime()) ? new Date(data.sendAt).toISOString() : null;
     const patch = {
-      subject: data.subject.trim(),
+      subject: data.subject.trim() || "RCE cycling calendar",
       heading: data.heading?.trim() || null,
       body: data.body ?? "",
       cta_label: data.ctaLabel?.trim() || null,
@@ -356,7 +356,7 @@ export const getWorkflowStep = createServerFn({ method: "POST" })
         sendAt: ((step as any).send_at ?? null) as string | null,
         theme: ((step as any).theme ?? null) as string | null,
         enabled: !!(step as any).enabled,
-        templateName: ((step as any).template_name ?? "event-update") as "event-update" | "pe-plett-extras",
+        templateName: ((step as any).template_name ?? "event-update") as "event-update" | "pe-plett-extras" | "rce-cycling-calendar",
       },
       campaign: campaign
         ? { id: campaign.id as string, name: campaign.name as string, status: campaign.status as string, anchor: campaign.anchor as string, audience: (campaign.audience ?? "entrants") as string }
@@ -371,6 +371,7 @@ export const renderWorkflowStepPreview = createServerFn({ method: "POST" })
   .inputValidator(
     (input: {
       eventId: string;
+      templateName?: string;
       subject: string;
       heading?: string | null;
       bannerUrl?: string | null;
@@ -396,6 +397,13 @@ export const renderWorkflowStepPreview = createServerFn({ method: "POST" })
       .maybeSingle();
 
     const ev = (event ?? {}) as any;
+    if (data.templateName === "rce-cycling-calendar") {
+      if (!event) throw new Error("Event not found");
+      const { cyclingCalendarLoader, workflowCyclingCalendarData } = await import("./email-workflows.server");
+      const { template } = await import("./email-templates/rce-cycling-calendar");
+      const calendar = await workflowCyclingCalendarData(event, cyclingCalendarLoader(supabaseAdmin));
+      return { html: await render(React.createElement(template.component, { firstName: "Shaun", ...calendar, unsubscribeUrl: null })) };
+    }
     const html = await render(
       React.createElement(EventUpdateEmail, {
         firstName: "Shaun",

@@ -6,9 +6,9 @@ import { supabase } from "@/integrations/supabase/client";
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export const Route = createFileRoute("/embed/chat")({
-  validateSearch: (search: Record<string, unknown>): { event?: string; theme?: "pep" } => ({
+  validateSearch: (search: Record<string, unknown>): { event?: string; theme?: "pep" | "gravduro" } => ({
     ...(typeof search["event"] === "string" && UUID_RE.test(search["event"]) ? { event: search["event"] } : {}),
-    ...(search["theme"] === "pep" ? { theme: "pep" as const } : {}),
+    ...(search["theme"] === "pep" || search["theme"] === "gravduro" ? { theme: search["theme"] } : {}),
   }),
   head: () => ({
     meta: [

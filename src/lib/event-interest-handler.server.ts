@@ -152,13 +152,22 @@ export async function processEventInterest(
         try {
           const { sendTemplateEmail } = await import("@/lib/email-templates/send-email");
           const firstName = (parsed.data.name ?? "").trim().split(/\s+/)[0] || null;
-          await sendTemplateEmail(eventInterestTemplate(event.id), email, {
+          const templateName = eventInterestTemplate(event);
+          await sendTemplateEmail(templateName, email, {
             idempotencyKey: interestConfirmationKey(signupId, existing?.unsubscribed_at ?? null),
-            templateData: {
-              firstName,
-              eventName: event.name,
-              eventUrl: `https://riderhub.redcherryevents.co.za/my-events/${event.slug || event.id}`,
-            },
+            ...(templateName === "gravduro-signup-confirmation" ? {
+              replyTo: "team@redcherryevents.co.za",
+              templateData: {
+                firstName,
+                unsubscribeUrl: `https://riderapp.redcherryevents.co.za/api/public/event-interest-unsubscribe?id=${signupId}`,
+              },
+            } : {
+              templateData: {
+                firstName,
+                eventName: event.name,
+                eventUrl: `https://riderhub.redcherryevents.co.za/my-events/${event.slug || event.id}`,
+              },
+            }),
           });
         } catch (e) {
           console.error("Event interest confirmation deferred", (e as Error).message);

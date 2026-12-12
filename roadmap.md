@@ -170,3 +170,9 @@
 
 - [x] GravDuro website newsletter sign-up endpoint + Everlytic list 147011
 - [ ] WhatsApp auto-reply (TimelinesAI): built; waiting on TIMELINES_API_TOKEN and webhook registration
+
+## GravDuro sign-up emails and chat (12 Dec)
+- [x] Copy five approved files exactly and register both templates
+- [x] Connect branded welcome and send-time calendar workflow, editor and preview
+- [x] Add GravDuro chat/sign-in theme without changing PE PLETT
+- [x] Verify tests, build signal, migration and browser flows; no campaign rows

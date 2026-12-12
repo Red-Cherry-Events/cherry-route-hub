@@ -132,7 +132,7 @@ type Mode = "signin" | "signup" | "reset";
 function AuthPage() {
   const { user, loading } = useSession();
   const { next, email: emailParam, add, deleted, disconnectApple, watch, embed, theme } = Route.useSearch();
-  const pepTheme = embedMode_(embed) && theme === "pep";
+  const chatTheme = embedMode_(embed) && (theme === "pep" || theme === "gravduro") ? theme : undefined;
   const embedMode = embed === 1 || embed === "1" || embed === true;
   const navigate = useNavigate();
   const [busy, setBusy] = useState(false);
@@ -185,7 +185,7 @@ function AuthPage() {
     const q = new URLSearchParams();
     if (target !== "/") q.set("next", target);
     if (embedMode) q.set("embed", "1");
-    if (pepTheme) q.set("theme", "pep");
+    if (chatTheme) q.set("theme", chatTheme);
     const str = q.toString();
     return str ? `?${str}` : "";
   })();
@@ -364,7 +364,7 @@ function AuthPage() {
   const embedSimple = embedMode && mode === "signin";
 
   return (
-    <div className="grid min-h-screen place-items-center bg-secondary/40 px-6 py-10" style={pepTheme ? embedThemeVars("pep") : undefined}>
+    <div className="grid min-h-screen place-items-center bg-secondary/40 px-6 py-10" style={embedThemeVars(chatTheme)}>
       <div className="w-full max-w-sm rounded-3xl bg-card p-6 shadow-lg ring-1 ring-border">
         <div className="flex flex-col items-center text-center">
           <BrandMark size={56} />

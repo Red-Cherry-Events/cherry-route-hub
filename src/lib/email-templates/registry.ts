@@ -7,6 +7,8 @@ import { template as scheduleApology } from './schedule-apology'
 import { template as eventUpdate } from './event-update'
 import { template as pePlettExtras } from './pe-plett-extras'
 import { template as seaToSeaPreEvent } from './sea-to-sea-pre-event'
+import { template as gravduroSignupConfirmation } from './gravduro-signup-confirmation'
+import { template as rceCyclingCalendar } from './rce-cycling-calendar'
 import { template as eventThankYou } from './event-thank-you'
 import { template as resultsIssues } from './results-issues'
 import { template as entryInterestConfirmation } from './entry-interest-confirmation'
@@ -55,6 +57,8 @@ export const TEMPLATES: Record<string, TemplateEntry> = {
   'sea-to-sea-pre-event': seaToSeaPreEvent,
   'sea-to-sea-pre-event-reminder': seaToSeaPreEvent,
   'event-thank-you': eventThankYou,
+  'gravduro-signup-confirmation': gravduroSignupConfirmation,
+  'rce-cycling-calendar': rceCyclingCalendar,
   'results-issues': resultsIssues,
   'entry-interest-confirmation': entryInterestConfirmation,
   'sabrina-love-pre-event': sabrinaLovePreEvent,

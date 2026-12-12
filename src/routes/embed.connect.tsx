@@ -13,7 +13,7 @@ import { embedThemeVars } from "@/lib/embed-theme";
 export const Route = createFileRoute("/embed/connect")({
   validateSearch: (search: Record<string, unknown>): { h?: string; theme?: string } => ({
     ...(typeof search["h"] === "string" ? { h: search["h"] } : {}),
-    ...(search["theme"] === "pep" ? { theme: "pep" } : {}),
+    ...(search["theme"] === "pep" || search["theme"] === "gravduro" ? { theme: search["theme"] } : {}),
   }),
   head: () => ({
     meta: [
@@ -53,8 +53,8 @@ function Connect() {
   const [state, setState] = useState<State>("working");
   const [email, setEmail] = useState("");
   const [check, setCheck] = useState("");
-  const chatName = theme === "pep" ? "the PE PLETT chat" : "the chat";
-  const websiteChat = theme === "pep" ? "the PE PLETT website chat" : "the website chat";
+  const chatName = theme === "pep" ? "the PE PLETT chat" : theme === "gravduro" ? "the GravDuro chat" : "the chat";
+  const websiteChat = theme === "pep" ? "the PE PLETT website chat" : theme === "gravduro" ? "the GravDuro website chat" : "the website chat";
 
   async function finish() {
     setState("working");
