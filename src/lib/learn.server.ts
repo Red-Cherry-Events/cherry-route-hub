@@ -55,6 +55,7 @@ export async function buildBusinessContext(client: AnyClient): Promise<string> {
       client
         .from("events")
         .select("name, discipline, event_date, location, description, status, lifecycle, website_url, title_sponsor_name")
+        .eq("is_unlisted", false)
         .order("event_date", { ascending: true }),
       client
         .from("business_knowledge")
@@ -121,7 +122,7 @@ HOW RIDERS REACH US AND WE REACH THEM (fixed facts about this app):
 
 export async function buildEventContext(client: AnyClient, eventId: string): Promise<{ name: string; text: string }> {
   const { data: event } = await client.from("events").select("*").eq("id", eventId).maybeSingle();
-  if (!event) throw new Error("Event not found");
+  if (!event || event.is_unlisted) throw new Error("Event not found");
 
   const [
     { data: info },
@@ -571,6 +572,7 @@ export async function listOpenEvents(client: AnyClient): Promise<OpenEvent[]> {
   const { data } = await client
     .from("events")
     .select("id, name, event_date, lifecycle, status")
+    .eq("is_unlisted", false)
     .neq("lifecycle", "archived")
     .neq("lifecycle", "draft")
     .order("event_date", { ascending: true });

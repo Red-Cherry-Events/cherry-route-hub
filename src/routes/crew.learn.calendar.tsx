@@ -42,6 +42,7 @@ async function fetchCalendarEvents(): Promise<CalEvent[]> {
   const { data, error } = await supabase
     .from("events")
     .select("id, name, event_date, location, discipline, lifecycle, status, days, entry_ninja_url")
+    .eq("is_unlisted", false)
     .neq("lifecycle", "draft")
     .order("event_date", { ascending: true });
   if (error) {

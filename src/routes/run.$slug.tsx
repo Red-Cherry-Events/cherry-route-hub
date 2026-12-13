@@ -102,7 +102,7 @@ function PrivateRoutePage() {
         </div>
       </header>
 
-      <div className="min-h-0 flex-1">
+      <div className="relative isolate z-0 min-h-0 flex-1">
         <RouteMap event={mapEvent} height="100%" showToggles={false} showStats={false} />
       </div>
 
