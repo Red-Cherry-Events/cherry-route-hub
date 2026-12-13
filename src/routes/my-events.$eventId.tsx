@@ -161,7 +161,7 @@ export const Route = createFileRoute("/my-events/$eventId")({
   loader: async ({ params }) => {
     const { data, error } = await supabase
       .from("events")
-      .select("id, slug, dates_tbc, name, discipline, event_date, location, map_query, distance_km, description, hero_color, logo_url, days, schedule, social_links, status, entry_ninja_url, website_url, title_sponsor_logo_url, collects_tshirt_size, collects_jacket_size, is_review_event")
+      .select("id, slug, dates_tbc, name, discipline, event_date, location, map_query, distance_km, description, hero_color, logo_url, days, schedule, social_links, status, entry_ninja_url, website_url, title_sponsor_logo_url, collects_tshirt_size, collects_jacket_size, is_review_event, is_unlisted")
       .eq(/^[0-9a-f-]{36}$/i.test(params.eventId) ? "id" : "slug", params.eventId)
       .maybeSingle();
     // Private review events are only readable with the rider's session, which the
@@ -186,6 +186,7 @@ export const Route = createFileRoute("/my-events/$eventId")({
         { property: "og:description", content: description },
         { property: "og:type", content: "website" },
         { property: "og:url", content: `${OG_SITE}/my-events/${eventPath}` },
+        ...(ev.is_unlisted ? [{ name: "robots", content: "noindex,nofollow,noarchive" }] : []),
         ...ogImageMeta(
           eventOgImageUrl(eventPath, eventTabLabel((match as { search?: { tab?: string } } | undefined)?.search?.tab)),
           `${ev.name} · ${eventTabLabel((match as { search?: { tab?: string } } | undefined)?.search?.tab)}`,

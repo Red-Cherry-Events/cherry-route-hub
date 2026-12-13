@@ -124,6 +124,7 @@ export type Event = {
   capacity?: number | null;    // shared place limit across classes
   trackingAnywhere?: boolean;   // open-route events: no start-area distance check
   isReviewEvent?: boolean;      // private app-store review event: always live, no location checks
+  isUnlisted?: boolean;         // secret-link event: direct page only, never discovery or staff lists
 };
 
 // Returns the currently active price tier for a batch, or null if none defined.

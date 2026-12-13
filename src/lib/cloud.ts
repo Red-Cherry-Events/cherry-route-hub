@@ -214,6 +214,7 @@ function baseEventFromRow(r: Row): Event {
     titleSponsorLogoUrl: ((r as Row).title_sponsor_logo_url as string | null) ?? undefined,
     titleSponsorUrl: ((r as Row).title_sponsor_url as string | null) ?? undefined,
     isReviewEvent: (r as Row).is_review_event === true,
+    isUnlisted: (r as Row).is_unlisted === true,
     trackingAnywhere: (r as Row).tracking_anywhere === true,
     capacity: ((r as Row).capacity as number | null) ?? null,
   };
@@ -223,7 +224,8 @@ export async function fetchEvents(): Promise<Event[] | null> {
   const { data, error } = await supabase
     .from("events")
     .select("*")
-    // Private infrastructure-rental jobs never show in the rider app.
+    // Private rentals and secret-link events never show in the rider app.
+    .eq("is_unlisted", false)
     .or("event_type.eq.race,is_public.eq.true")
     .order("event_date", { ascending: true });
   if (error) { log(error, "fetchEvents"); return null; }

@@ -27,6 +27,7 @@ export const listEmailWorkflows = createServerFn({ method: "POST" })
       .from("events")
       .select("id, name, event_date, days")
       .eq("is_review_event", false)
+      .eq("is_unlisted", false)
       .neq("lifecycle", "archived")
       .order("event_date", { ascending: true });
     const events = visibleInBackend(rawEvents ?? []);

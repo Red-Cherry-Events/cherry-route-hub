@@ -23,10 +23,10 @@ export const Route = createFileRoute("/api/public/availability")({
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
         const { data: ev } = await supabaseAdmin
           .from("events")
-          .select("id, slug, classes, capacity, is_public, is_review_event")
+          .select("id, slug, classes, capacity, is_public, is_review_event, is_unlisted")
           .eq("slug", slug)
           .maybeSingle();
-        if (!ev || ev.is_public !== true || ev.is_review_event === true) return notFound();
+        if (!ev || ev.is_public !== true || ev.is_review_event === true || ev.is_unlisted === true) return notFound();
         const { data: rows, error } = await supabaseAdmin
           .from("event_entrants")
           .select("category")

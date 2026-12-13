@@ -66,6 +66,7 @@ export const Route = createFileRoute("/api/public/marketing-snapshot")({
             )
             .eq("is_public", true)
             .eq("is_review_event", false)
+            .eq("is_unlisted", false)
             .neq("lifecycle", "draft")
             .gte("event_date", new Date(now - 365 * DAY).toISOString())
             .lte("event_date", new Date(now + 365 * DAY).toISOString())

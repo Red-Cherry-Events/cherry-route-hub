@@ -157,7 +157,7 @@ export const askEventBot = createServerFn({ method: "POST" })
       .eq("id", data.eventId)
       .maybeSingle();
     if (eventErr) throw new Error(eventErr.message);
-    if (!event) throw new Error("Event not found");
+    if (!event || event.is_unlisted) throw new Error("Event not found");
 
     const { data: info } = await supabase
       .from("event_info_blocks")

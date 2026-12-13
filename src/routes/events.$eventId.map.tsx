@@ -26,8 +26,8 @@ export const Route = createFileRoute("/events/$eventId/map")({
   loader: async ({ params }) => {
     const { data, error } = await supabase
       .from("events")
-      .select("id, name, days")
-      .eq("id", params.eventId)
+      .select("id, slug, name, days, is_unlisted")
+      .eq(/^[0-9a-f-]{36}$/i.test(params.eventId) ? "id" : "slug", params.eventId)
       .maybeSingle();
     if (error || !data) throw notFound();
     let hasVillageMap = false;
@@ -40,8 +40,9 @@ export const Route = createFileRoute("/events/$eventId/map")({
     }
     return { event: data, hasVillageMap };
   },
-  head: ({ params }) => ({ meta: [
+  head: ({ params, loaderData }) => ({ meta: [
       ...ogImageMeta(eventOgImageUrl(params.eventId, "Route map"), "Event route map"),
+    ...(loaderData?.event.is_unlisted ? [{ name: "robots", content: "noindex,nofollow,noarchive" }] : []),
     { title: 'Event route map · Red Cherry Rider Hub' },
     { name: 'description', content: 'Explore event routes, waterpoints and fullscreen GPS route navigation.' },
     { property: 'og:title', content: 'Event route map · Red Cherry Rider Hub' },

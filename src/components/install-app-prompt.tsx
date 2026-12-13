@@ -25,11 +25,24 @@ function isMobile(): boolean {
   return isIos() || /Android|Mobile/i.test(navigator.userAgent);
 }
 
+type InstallAppPromptProps = {
+  /** Private shared routes can invite guests without requiring an account. */
+  allowSignedOut?: boolean;
+  storageKey?: string;
+  continueLabel?: string;
+  description?: string;
+};
+
 /**
  * Invites signed-in riders on a phone to install the Rider Hub.
- * Android/Chrome uses the native install prompt; iOS gets Add to Home Screen steps.
+ * Android/Chrome uses the native install prompt; iOS gets the App Store link.
  */
-export function InstallAppPrompt() {
+export function InstallAppPrompt({
+  allowSignedOut = false,
+  storageKey = DISMISS_KEY,
+  continueLabel = "Not now",
+  description,
+}: InstallAppPromptProps = {}) {
   const { user, loading } = useSession();
   const [ready, setReady] = useState(false);
   const [mobile, setMobile] = useState(false);
@@ -43,8 +56,13 @@ export function InstallAppPrompt() {
     setMobile(isMobile());
     setIos(isIos());
     setInstalled(isStandalone());
-    const at = Number(window.localStorage.getItem(DISMISS_KEY) ?? 0);
-    setDismissed(Number.isFinite(at) && Date.now() - at < SNOOZE_MS);
+    let dismissedAt = 0;
+    try {
+      dismissedAt = Number(window.localStorage.getItem(storageKey) ?? 0);
+    } catch {
+      // A blocked storage area must never prevent the route from opening.
+    }
+    setDismissed(Number.isFinite(dismissedAt) && dismissedAt > 0 && Date.now() - dismissedAt < SNOOZE_MS);
     setReady(true);
 
     const onPrompt = (e: Event) => {
@@ -58,12 +76,16 @@ export function InstallAppPrompt() {
       window.removeEventListener("beforeinstallprompt", onPrompt);
       window.removeEventListener("appinstalled", onInstalled);
     };
-  }, []);
+  }, [storageKey]);
 
   function dismiss() {
     setDismissed(true);
     setShowIosSheet(false);
-    window.localStorage.setItem(DISMISS_KEY, String(Date.now()));
+    try {
+      window.localStorage.setItem(storageKey, String(Date.now()));
+    } catch {
+      // The visual dismissal still applies for this open page.
+    }
   }
 
   async function install() {
@@ -81,7 +103,7 @@ export function InstallAppPrompt() {
     if (choice.outcome === "accepted") setInstalled(true);
   }
 
-  if (loading || !user || !ready || !mobile || installed || dismissed) return null;
+  if ((!allowSignedOut && (loading || !user)) || !ready || !mobile || installed || dismissed) return null;
 
   return (
     <>
@@ -106,9 +128,9 @@ export function InstallAppPrompt() {
             <div className="min-w-0 leading-tight">
               <p className="font-display text-base font-bold">Get the Rider Hub app</p>
               <p className="mt-0.5 text-xs opacity-75">
-                {ios
+                {description ?? (ios
                   ? "Free on the App Store for iPhone"
-                  : "Race-day alerts, routes and your entry — one tap away"}
+                  : "Race-day alerts, routes and your entry, one tap away")}
               </p>
             </div>
           </div>
@@ -125,7 +147,7 @@ export function InstallAppPrompt() {
             onClick={dismiss}
             className="mt-1.5 w-full py-1 text-[11px] font-semibold text-white/55 hover:text-white/80"
           >
-            Not now
+            {continueLabel}
           </button>
         </div>
       </div>

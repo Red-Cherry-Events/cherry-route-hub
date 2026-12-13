@@ -84,6 +84,7 @@ import { Route as IceOverlayTokenRouteImport } from './routes/ice-overlay.$token
 import { Route as MyEventsIndexRouteImport } from './routes/my-events.index'
 import { Route as MyEventsEventIdRouteImport } from './routes/my-events.$eventId'
 import { Route as RentalTokenRouteImport } from './routes/rental.$token'
+import { Route as RunSlugRouteImport } from './routes/run.$slug'
 import { Route as SpectateIndexRouteImport } from './routes/spectate.index'
 import { Route as SpectateEventIdRouteImport } from './routes/spectate.$eventId'
 import { Route as DotlovableOauthConsentRouteImport } from './routes/[.]lovable.oauth.consent'
@@ -528,6 +529,11 @@ const RentalTokenRoute = RentalTokenRouteImport.update({
   path: '/rental/$token',
   getParentRoute: () => rootRouteImport,
 } as any)
+const RunSlugRoute = RunSlugRouteImport.update({
+  id: '/run/$slug',
+  path: '/run/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SpectateIndexRoute = SpectateIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -945,6 +951,7 @@ export interface FileRoutesByFullPath {
   '/ice-overlay/$token': typeof IceOverlayTokenRoute
   '/my-events/$eventId': typeof MyEventsEventIdRoute
   '/rental/$token': typeof RentalTokenRoute
+  '/run/$slug': typeof RunSlugRoute
   '/spectate/$eventId': typeof SpectateEventIdRoute
   '/admin/': typeof AdminIndexRoute
   '/crew/': typeof CrewIndexRoute
@@ -1082,6 +1089,7 @@ export interface FileRoutesByTo {
   '/ice-overlay/$token': typeof IceOverlayTokenRoute
   '/my-events/$eventId': typeof MyEventsEventIdRoute
   '/rental/$token': typeof RentalTokenRoute
+  '/run/$slug': typeof RunSlugRoute
   '/spectate/$eventId': typeof SpectateEventIdRoute
   '/admin': typeof AdminIndexRoute
   '/crew': typeof CrewIndexRoute
@@ -1224,6 +1232,7 @@ export interface FileRoutesById {
   '/ice-overlay/$token': typeof IceOverlayTokenRoute
   '/my-events/$eventId': typeof MyEventsEventIdRoute
   '/rental/$token': typeof RentalTokenRoute
+  '/run/$slug': typeof RunSlugRoute
   '/spectate/$eventId': typeof SpectateEventIdRoute
   '/admin/': typeof AdminIndexRoute
   '/crew/': typeof CrewIndexRoute
@@ -1367,6 +1376,7 @@ export interface FileRouteTypes {
     | '/ice-overlay/$token'
     | '/my-events/$eventId'
     | '/rental/$token'
+    | '/run/$slug'
     | '/spectate/$eventId'
     | '/admin/'
     | '/crew/'
@@ -1504,6 +1514,7 @@ export interface FileRouteTypes {
     | '/ice-overlay/$token'
     | '/my-events/$eventId'
     | '/rental/$token'
+    | '/run/$slug'
     | '/spectate/$eventId'
     | '/admin'
     | '/crew'
@@ -1645,6 +1656,7 @@ export interface FileRouteTypes {
     | '/ice-overlay/$token'
     | '/my-events/$eventId'
     | '/rental/$token'
+    | '/run/$slug'
     | '/spectate/$eventId'
     | '/admin/'
     | '/crew/'
@@ -1753,6 +1765,7 @@ export interface RootRouteChildren {
   IceOverlaySwitchTokenRoute: typeof IceOverlaySwitchTokenRoute
   IceOverlayTokenRoute: typeof IceOverlayTokenRoute
   RentalTokenRoute: typeof RentalTokenRoute
+  RunSlugRoute: typeof RunSlugRoute
   CrewIndexRoute: typeof CrewIndexRoute
   EventsIndexRoute: typeof EventsIndexRoute
   DotlovableOauthConsentRoute: typeof DotlovableOauthConsentRoute
@@ -2332,6 +2345,13 @@ declare module '@tanstack/react-router' {
       path: '/rental/$token'
       fullPath: '/rental/$token'
       preLoaderRoute: typeof RentalTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/run/$slug': {
+      id: '/run/$slug'
+      path: '/run/$slug'
+      fullPath: '/run/$slug'
+      preLoaderRoute: typeof RunSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/spectate/': {
@@ -2973,6 +2993,7 @@ const rootRouteChildren: RootRouteChildren = {
   IceOverlaySwitchTokenRoute: IceOverlaySwitchTokenRoute,
   IceOverlayTokenRoute: IceOverlayTokenRoute,
   RentalTokenRoute: RentalTokenRoute,
+  RunSlugRoute: RunSlugRoute,
   CrewIndexRoute: CrewIndexRoute,
   EventsIndexRoute: EventsIndexRoute,
   DotlovableOauthConsentRoute: DotlovableOauthConsentRoute,

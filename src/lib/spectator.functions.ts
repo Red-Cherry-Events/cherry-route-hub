@@ -21,11 +21,11 @@ export const getSpectatorRoster = createServerFn({ method: "GET" })
     // Only expose the roster for events the admin has marked as spectator-open.
     const { data: ev, error: evErr } = await supabaseAdmin
       .from("events")
-      .select("id, spectator_mode")
+      .select("id, spectator_mode, is_unlisted")
       .eq("id", data.eventId)
       .maybeSingle();
     if (evErr) throw new Error(evErr.message);
-    if (!ev || !ev.spectator_mode) return [];
+    if (!ev || !ev.spectator_mode || ev.is_unlisted) return [];
 
     const { data: rows, error } = await supabaseAdmin
       .from("event_entrants")

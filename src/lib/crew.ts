@@ -44,6 +44,7 @@ export async function fetchCrewEvents(): Promise<CrewEvent[]> {
   const { data } = await supabase
     .from("events")
     .select("id, name, event_date, days")
+    .eq("is_unlisted", false)
     .order("event_date", { ascending: true });
   return visibleInBackend((data ?? []) as (CrewEvent & { days?: unknown[] })[]);
 }
@@ -53,6 +54,7 @@ export async function fetchAllCrewEvents(): Promise<CrewEvent[]> {
   const { data } = await supabase
     .from("events")
     .select("id, name, event_date, days")
+    .eq("is_unlisted", false)
     .order("event_date", { ascending: true });
   return (data ?? []) as CrewEvent[];
 }

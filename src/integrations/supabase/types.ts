@@ -2630,6 +2630,7 @@ export type Database = {
           id: string
           is_public: boolean
           is_review_event: boolean
+          is_unlisted: boolean
           lifecycle: string
           location: string
           logo_url: string | null
@@ -2693,6 +2694,7 @@ export type Database = {
           id?: string
           is_public?: boolean
           is_review_event?: boolean
+          is_unlisted?: boolean
           lifecycle?: string
           location: string
           logo_url?: string | null
@@ -2755,6 +2757,7 @@ export type Database = {
           id?: string
           is_public?: boolean
           is_review_event?: boolean
+          is_unlisted?: boolean
           lifecycle?: string
           location?: string
           logo_url?: string | null

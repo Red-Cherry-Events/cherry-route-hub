@@ -24,6 +24,7 @@ export const Route = createFileRoute("/api/public/hooks/notification-cron")({
         const { data: events } = await admin
           .from("events")
           .select("id, name, slug, event_date, location")
+          .eq("is_unlisted", false)
           .not("event_date", "is", null)
           .gte("event_date", new Date(now).toISOString())
           .lte("event_date", horizon)

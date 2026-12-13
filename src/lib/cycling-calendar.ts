@@ -15,6 +15,7 @@ export interface CalendarSourceEvent {
   lifecycle: string | null
   is_public: boolean | null
   is_review_event: boolean | null
+  is_unlisted?: boolean | null
   dates_tbc: boolean | null
   website_url: string | null
   entry_ninja_url: string | null
@@ -109,7 +110,7 @@ export function buildCyclingCalendar(
   const today = sastDay(opts.now)
   const items: CalendarItem[] = []
   for (const e of events) {
-    if (e.lifecycle !== 'published' || e.is_public === false || e.is_review_event) continue
+    if (e.lifecycle !== 'published' || e.is_public === false || e.is_review_event || e.is_unlisted) continue
     if (!isCyclingEvent(e)) continue
     const span = eventSpan(e)
     if (!span) continue

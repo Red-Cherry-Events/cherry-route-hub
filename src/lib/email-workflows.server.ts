@@ -140,6 +140,7 @@ export function cyclingCalendarLoader(admin: AnyClient): () => Promise<CalendarS
   return () => pending ??= (async () => {
     const { data, error } = await admin.from("events")
       .select("id, name, discipline, event_type, event_date, days, location, lifecycle, is_public, is_review_event, dates_tbc, website_url, entry_ninja_url")
+      .eq("is_unlisted", false)
       .eq("lifecycle", "published").order("id").limit(10000);
     if (error) throw new Error(error.message);
     return (data ?? []) as CalendarSourceEvent[];

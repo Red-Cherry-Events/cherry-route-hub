@@ -334,6 +334,7 @@ export async function refreshAllEventKnowledge(admin: SupabaseClient<any>) {
     .from("events")
     .select("id, name, website_url, faq_url")
     .eq("is_review_event", false)
+    .eq("is_unlisted", false)
     .neq("lifecycle", "archived");
   if (error) throw new Error(error.message);
 

@@ -132,6 +132,7 @@ export async function syncAllEventSocial(admin: SupabaseClient) {
   const { data } = await admin
     .from("events")
     .select("id, name, website_url, social_links")
+    .eq("is_unlisted", false)
     .neq("lifecycle", "archived");
   const results = [];
   for (const event of (data ?? []) as EventRow[]) {

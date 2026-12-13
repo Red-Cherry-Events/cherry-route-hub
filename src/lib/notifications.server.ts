@@ -69,7 +69,8 @@ async function resolveUserIds(
   // Private app-review events only ever notify the review account: no other
   // riders, crew or WhatsApp numbers.
   if (input.eventId) {
-    const { data: ev } = await admin.from("events").select("is_review_event").eq("id", input.eventId).maybeSingle();
+    const { data: ev } = await admin.from("events").select("is_review_event, is_unlisted").eq("id", input.eventId).maybeSingle();
+    if (ev?.is_unlisted) return { userIds: [], phones: [] };
     if (ev?.is_review_event) {
       const { data: users } = await admin.auth.admin.listUsers({ perPage: 1000 });
       const reviewer = (users?.users ?? []).find((u: { email?: string }) => u.email?.toLowerCase() === REVIEW_ACCOUNT_EMAIL);

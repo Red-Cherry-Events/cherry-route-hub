@@ -19,6 +19,7 @@ export default defineTool({
       .from("events")
       .select("*")
       .eq("id", event_id)
+      .eq("is_unlisted", false)
       .maybeSingle();
     if (error) return { content: [{ type: "text", text: error.message }], isError: true };
     if (!event) return { content: [{ type: "text", text: "Event not found" }], isError: true };

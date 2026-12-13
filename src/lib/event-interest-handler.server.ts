@@ -73,10 +73,10 @@ export async function processEventInterest(
         // Published and archived events may collect interest in their next edition.
         const { data: event } = await supabaseAdmin
           .from("events")
-          .select("id, name, slug, lifecycle, everlytic_interest_list_id, is_review_event, website_url")
+          .select("id, name, slug, lifecycle, everlytic_interest_list_id, is_review_event, is_unlisted, website_url")
           .eq("id", parsed.data.event_id)
           .maybeSingle();
-        if (!event || !['published', 'archived'].includes(event.lifecycle) || event.is_review_event) {
+        if (!event || !['published', 'archived'].includes(event.lifecycle) || event.is_review_event || event.is_unlisted) {
           return json({ ok: false, error: "Unknown event" }, 404);
         }
         if (opts.websiteHost && websiteHostOf(event.website_url) !== opts.websiteHost) {

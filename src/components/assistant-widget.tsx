@@ -62,6 +62,7 @@ export function AssistantWidget() {
       const { data } = await supabase
         .from("events")
         .select("id, name, event_date, days")
+        .eq("is_unlisted", false)
         .order("event_date");
       return visibleInBackend(
         (data ?? []) as { id: string; name: string; event_date: string; days?: unknown[] }[],

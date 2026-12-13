@@ -19,6 +19,7 @@ export default defineTool({
     let q = supabase
       .from("events")
       .select("id, name, event_date, location, discipline, status, distance_km, website_url, entry_ninja_url")
+      .eq("is_unlisted", false)
       .limit(limit);
     if (scope === "upcoming") q = q.gte("event_date", today).order("event_date", { ascending: true });
     else if (scope === "past") q = q.lt("event_date", today).order("event_date", { ascending: false });

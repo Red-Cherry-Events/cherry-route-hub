@@ -22,7 +22,8 @@ export const Route = createFileRoute("/api/public/hooks/batch-start-reminder")({
 
         const { data: events } = await admin
           .from("events")
-          .select("id, name, event_date, days, batches, status, is_review_event")
+          .select("id, name, event_date, days, batches, status, is_review_event, is_unlisted")
+          .eq("is_unlisted", false)
           .not("event_date", "is", null)
           .gte("event_date", new Date(now - 14 * DAY_MS).toISOString())
           .lte("event_date", new Date(now + DAY_MS).toISOString())

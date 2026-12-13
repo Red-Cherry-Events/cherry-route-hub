@@ -20,7 +20,8 @@ const source = (overrides = {}) => ({
 
 test("calendar source is read only once across recipients in a queue run", async () => {
   let reads = 0;
-  const admin = { from: () => ({ select: () => ({ eq: () => ({ order: () => ({ limit: async () => { reads++; return { data: [source()] }; } }) }) }) }) };
+  const query = { eq: () => query, order: () => ({ limit: async () => { reads++; return { data: [source()] }; } }) };
+  const admin = { from: () => ({ select: () => query }) };
   const load = cyclingCalendarLoader(admin);
   const [first, second] = await Promise.all([load(), load()]);
   expect(first).toBe(second);
@@ -40,6 +41,7 @@ test("send-time calendar excludes started events and private or review events", 
   const data = await workflowCyclingCalendarData({ id: "gd", event_date: source().event_date }, async () => [
     source(), source({ id: "today", event_date: "2027-03-12T06:00:00Z" }),
     source({ id: "private", is_public: false }), source({ id: "review", is_review_event: true }),
+    source({ id: "unlisted", is_unlisted: true }),
   ], new Date("2027-03-12T05:00:00Z"));
   expect(data.events.map(e => e.id)).toEqual(["gd"]);
 });

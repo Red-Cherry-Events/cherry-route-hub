@@ -1,3 +1,10 @@
+# Private Jonkershoek route for Michelle and Zoe (13 Dec)
+- [x] Store one unlisted, non-race event and the supplied GPX with three route markers
+- [x] Add a noindex route-only share page with WhatsApp preview and first-visit app prompt
+- [x] Add opt-in on-device follow mode, route guidance, private sharing and emergency calls
+- [x] Exclude unlisted events from discovery, calendars, APIs, bots, notifications and race control
+- [ ] Test privacy, map loading, location permission timing, phone/desktop layouts and publish
+
 # Rider data security (30 Oct)
 - [x] Fix exposed scheduled tasks and preserve authorized schedules
 - [x] Protect GPS, SOS, private rider records and shared crew access
