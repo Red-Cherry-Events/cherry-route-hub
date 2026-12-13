@@ -6,7 +6,8 @@ import { RouteMap } from "@/components/route-map";
 import { InstallAppPrompt } from "@/components/install-app-prompt";
 import { BrandMark } from "@/components/ui-bits";
 import { Button } from "@/components/ui/button";
-import { eventOgImageUrl, OG_SITE, ogImageMeta } from "@/lib/og";
+import { OG_SITE, ogImageMeta } from "@/lib/og";
+import privatePreview from "@/assets/og/nerinakloof-private-preview.jpg.asset.json";
 import type { Event, EventRoute } from "@/lib/mock-data";
 
 const PrivateRouteFollow = lazy(() => import("@/components/private-route-follow"));
@@ -39,7 +40,7 @@ export const Route = createFileRoute("/run/$slug")({
         { property: "og:description", content: description },
         { property: "og:type", content: "website" },
         { property: "og:url", content: `${OG_SITE}/run/${params.slug}` },
-        ...ogImageMeta(eventOgImageUrl(params.slug, "Nerinakloof Vert 15K"), "Nerinakloof Vert 15K private route"),
+        ...ogImageMeta(new URL(privatePreview.url, OG_SITE).href, "Nerinakloof Vert 15K private route"),
       ],
       links: [{ rel: "canonical", href: `${OG_SITE}/run/${params.slug}` }],
     };
