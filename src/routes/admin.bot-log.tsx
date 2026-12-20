@@ -8,6 +8,7 @@ import { Bot, Check, Download, MessageCircle, Pencil, Search } from "lucide-reac
 import { supabase } from "@/integrations/supabase/client";
 import { isBotMiss } from "@/lib/bot-handoff";
 import { upsertLearnedFaq } from "@/lib/faq-learned.functions";
+import { loadQaThreads } from "@/lib/qa-threads";
 
 export const Route = createFileRoute("/admin/bot-log")({
   head: () => ({ meta: [ { title: 'Assistant questions · Red Cherry Events' }, { name: "description", content: 'Review rider questions and approved Red Cherry Events answers.' }, { property: "og:title", content: 'Assistant questions · Red Cherry Events' }, { property: "og:description", content: 'Review rider questions and approved Red Cherry Events answers.' }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }, { name: "robots", content: "noindex,nofollow" } ] }),
@@ -65,24 +66,7 @@ function BotLogPage() {
         }
         return out.reverse();
       };
-      const loadThreads = async (): Promise<any[]> => {
-        const out: any[] = [];
-        for (;;) {
-          const { data, error } = await supabase
-            .from("admin_qa_threads")
-            .select(
-              "id, channel, wa_name, wa_phone, event_id, event:events(name), rider:profiles!admin_qa_threads_rider_user_id_fkey(full_name, email)",
-            )
-            .order("id", { ascending: true })
-            .range(out.length, out.length + PAGE - 1);
-          if (error) throw new Error(error.message);
-          const page = data ?? [];
-          out.push(...page);
-          if (page.length === 0) break;
-        }
-        return out;
-      };
-      const [msgs, threads] = await Promise.all([loadMessages(), loadThreads()]);
+      const [msgs, threads] = await Promise.all([loadMessages(), loadQaThreads(supabase)]);
 
       const meta = new Map<string, any>(threads.map((t: any) => [t.id, t]));
       const byThread = new Map<string, Msg[]>();
@@ -174,6 +158,7 @@ function BotLogPage() {
         <button
           type="button"
           onClick={exportCsv}
+          disabled={!logQ.data?.length}
           className="flex items-center gap-2 rounded-full bg-ink px-4 py-2 text-xs font-semibold text-background"
         >
           <Download className="h-4 w-4" /> Export CSV
@@ -192,9 +177,9 @@ function BotLogPage() {
         </div>
         {(
           [
-            ["all", `All (${(logQ.data ?? []).length})`],
+            ["all", logQ.data ? `All (${logQ.data.length})` : "All"],
             ["answered", "Answered by bot"],
-            ["missed", `Needed admin (${missedCount})`],
+            ["missed", logQ.data ? `Needed admin (${missedCount})` : "Needed admin"],
           ] as const
         ).map(([key, label]) => (
           <button
@@ -213,9 +198,13 @@ function BotLogPage() {
       {logQ.isLoading ? (
         <p className="text-sm text-ink-soft">Loading…</p>
       ) : logQ.isError ? (
-        <p className="rounded-2xl bg-card p-8 text-center text-sm text-cherry ring-1 ring-border">
-          The questions could not be loaded. Refresh to try again.
-        </p>
+        <div className="rounded-2xl bg-card p-8 text-center text-sm text-cherry ring-1 ring-border">
+          <p>The questions could not be loaded. Try again.</p>
+          <button type="button" onClick={() => logQ.refetch()} disabled={logQ.isFetching}
+            className="mt-3 rounded-full bg-ink px-4 py-2 font-semibold text-background disabled:opacity-60">
+            {logQ.isFetching ? "Loading…" : "Try again"}
+          </button>
+        </div>
       ) : rows.length === 0 ? (
         <p className="rounded-2xl bg-card p-8 text-center text-sm text-ink-soft ring-1 ring-border">
           No bot conversations yet.

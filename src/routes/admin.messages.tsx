@@ -7,6 +7,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useSession } from "@/lib/auth";
 import { sendWhatsAppReply } from "@/lib/whatsapp.functions";
 import { upsertLearnedFaq } from "@/lib/faq-learned.functions";
+import { loadQaThreads } from "@/lib/qa-threads";
 
 export const Route = createFileRoute("/admin/messages")({
   validateSearch: (search: Record<string, unknown>) => ({
@@ -28,15 +29,7 @@ function AdminMessagesPage() {
 
   const threadsQ = useQuery({
     queryKey: ["admin-qa-threads"],
-    queryFn: async () => {
-      const { data } = await supabase
-        .from("admin_qa_threads")
-        .select(
-          "id, event_id, rider_user_id, channel, wa_phone, wa_name, last_message_at, created_at, event:events(name), rider:profiles!admin_qa_threads_rider_user_id_fkey(full_name, email)",
-        )
-        .order("last_message_at", { ascending: false, nullsFirst: false });
-      return data ?? [];
-    },
+    queryFn: () => loadQaThreads(supabase),
   });
 
   useEffect(() => {
@@ -68,6 +61,11 @@ function AdminMessagesPage() {
           </div>
           {threadsQ.isLoading ? (
             <p className="text-xs text-ink-soft">Loading…</p>
+          ) : threadsQ.isError ? (
+            <div className="text-xs text-cherry">
+              <p>Messages could not be loaded.</p>
+              <button type="button" onClick={() => threadsQ.refetch()} className="mt-2 underline">Try again</button>
+            </div>
           ) : (threadsQ.data ?? []).length === 0 ? (
             <p className="text-xs text-ink-soft">No messages yet.</p>
           ) : (
