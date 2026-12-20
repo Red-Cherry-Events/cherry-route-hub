@@ -1,4 +1,5 @@
 import { renderTdaNewsletter } from './email-templates/tda-newsletter';
+import { allRows } from "@/lib/all-rows";
 import { buildAvailability } from './public-availability';
 import { newsletterSchema, newsletterSubject, emailDue, seriesStopped, type NewsletterCounts } from './tda-newsletter';
 import { isAllowedTdaOrigin, tdaCorsHeaders, TDA_DEFAULT_LIST_IDS } from './tda-enquiry';
@@ -11,9 +12,8 @@ export async function newsletterCounts(admin: any): Promise<NewsletterCounts> {
   if (error || events?.length !== 2) throw Error('Trip availability is unavailable');
   const all = [];
   for (const event of events) {
-    const { data, error } = await admin.from('event_entrants').select('category').eq('event_id', event.id).limit(10000);
-    if (error) throw Error('Trip availability is unavailable');
-    all.push({ event, counts: buildAvailability(event.slug, event.capacity, event.classes ?? [], (data ?? []).map((r: any) => r.category)) });
+    const data = await allRows<any>(() => admin.from('event_entrants').select('category').eq('event_id', event.id).order('id')).catch(() => { throw Error('Trip availability is unavailable'); });
+    all.push({ event, counts: buildAvailability(event.slug, event.capacity, event.classes ?? [], data.map((r: any) => r.category)) });
   }
   const dar = all.find(r => r.event.entry_ninja_id === '84152');
   const ny = all.find(r => r.event.entry_ninja_id === '84785');
@@ -24,9 +24,8 @@ export async function newsletterCounts(admin: any): Promise<NewsletterCounts> {
 export async function hasTdaEntry(admin: any, email: string) {
   const { data: events, error } = await admin.from('events').select('id').in('entry_ninja_id',['84152','84785']);
   if (error || events?.length !== 2) throw Error('Could not check entries');
-  const { data, error: e } = await admin.from('event_entrants').select('entrants!inner(email)').in('event_id', events.map((r: any) => r.id)).limit(10000);
-  if(e) throw Error('Could not check entries');
-  return (data ?? []).some((r: any) => String(r.entrants?.email ?? '').trim().toLowerCase() === email.trim().toLowerCase());
+  const data = await allRows<any>(() => admin.from('event_entrants').select('entrants!inner(email)').in('event_id', events.map((r: any) => r.id)).order('id')).catch(() => { throw Error('Could not check entries'); });
+  return data.some((r: any) => String(r.entrants?.email ?? '').trim().toLowerCase() === email.trim().toLowerCase());
 }
 export async function syncNewsletter(admin: any, id: string) {
   const { data: row } = await admin.from('tda_newsletter_signups').select('email,status').eq('id',id).single();
@@ -93,10 +92,12 @@ export async function processTdaNewsletter(admin:any,opts:{id?:string;limit?:num
   for(const row of pending??[]) await syncNewsletter(admin,row.id);
   const {data:config}=await admin.from('tda_newsletter_campaign').select('*').eq('id',true).maybeSingle();
   if(!config?.enabled || !config.delivery_verified) return {sent:0,disabled:true};
-  let query=admin.from('tda_newsletter_signups').select('*').eq('status','active').order('consent_at').limit(10000);
-  if(opts.id) query=query.eq('id',opts.id);
-  const {data:rows,error}=await query;
-  if(error) throw Error('Could not load sign-ups');
+  // Page through every active sign-up: a single read stops at 1,000 and would leave the newest ones without their emails.
+  const rows=await allRows<any>(()=>{
+    let query=admin.from('tda_newsletter_signups').select('*').eq('status','active').order('consent_at').order('id');
+    if(opts.id) query=query.eq('id',opts.id);
+    return query;
+  }).catch(()=>{throw Error('Could not load sign-ups');});
   let sent=0;
   for(const row of rows??[]) {
     if(sent>=(opts.limit??30)) break;

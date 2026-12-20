@@ -1,3 +1,4 @@
+import { allRows } from "@/lib/all-rows";
 // Who has finished and who is still out, from the timing (results) system.
 // Works off results + the entry roster, never off live GPS.
 export type RaceStatusRider = {
@@ -43,12 +44,12 @@ export async function buildRaceStatus(eventId: string, wantDay: string | null): 
   const { data: ev } = await supabaseAdmin.from("events").select("myriad_race_id").eq("id", eventId).maybeSingle();
   const raceId = ((ev?.myriad_race_id as string | null) ?? "").trim();
 
-  const { data: ents } = await supabaseAdmin
+  const ents = await allRows<any>(() => supabaseAdmin
     .from("event_entrants")
     .select("bib_number, category, entrants:entrants!inner(full_name)")
     .eq("event_id", eventId)
-    .limit(3000);
-  const roster = (ents ?? [])
+    .order("id"));
+  const roster = ents
     .map((r: any) => ({
       name: String(r.entrants?.full_name ?? "").trim(),
       bib: (r.bib_number as string | null) ?? null,
@@ -75,15 +76,15 @@ export async function buildRaceStatus(eventId: string, wantDay: string | null): 
   }
   if (source === "none") {
     const { data: s } = await supabaseAdmin.from("event_result_sets").select("id, label, imported_at").eq("event_id", eventId);
-    const { data: r } = await supabaseAdmin
+    const r = await allRows<any>(() => supabaseAdmin
       .from("event_results")
       .select("full_name, bib_number, category, time_text, time_ms, result_set_id")
       .eq("event_id", eventId)
-      .limit(5000);
-    if ((r ?? []).length) {
+      .order("id"));
+    if (r.length) {
       source = "import";
       sets = (s ?? []).map((x: any) => ({ id: String(x.id), label: String(x.label), start_time: null }));
-      rows = (r ?? []).map((x: any) => ({ ...x, result_set_id: String(x.result_set_id) }));
+      rows = r.map((x: any) => ({ ...x, result_set_id: String(x.result_set_id) }));
     }
   }
 

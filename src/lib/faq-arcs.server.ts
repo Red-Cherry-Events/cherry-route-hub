@@ -6,6 +6,7 @@
 // asked next in that same arc. Those follow-ups are handed back to the bots so
 // future riders get the destination sooner.
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { allRows } from "@/lib/all-rows";
 import { BOT_MISS_REPLY } from "@/lib/bot-handoff";
 
 type Msg = {
@@ -67,12 +68,12 @@ async function collectArcs(admin: SupabaseClient<any, any, any>, sinceDays: numb
   );
 
   // Skip arcs already distilled (we key on the arc's last message).
-  const { data: existing } = await admin
+  const existing = await allRows<any>(() => admin
     .from("event_faq_learned")
     .select("source_message_id")
     .not("source_message_id", "is", null)
-    .limit(4000);
-  const done = new Set((existing ?? []).map((r: any) => r.source_message_id as string));
+    .order("id"));
+  const done = new Set(existing.map((r: any) => r.source_message_id as string));
 
   const byThread = new Map<string, Msg[]>();
   for (const m of rows) {

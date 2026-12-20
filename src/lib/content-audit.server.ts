@@ -1,6 +1,7 @@
 // Routine consistency audit of app content: events, days, routes, schedules,
 // info blocks, rooming, entrants and sponsors. Server-only.
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { allRows } from "@/lib/all-rows";
 import { eventEndMs } from "./event-window";
 
 /** A change the admin can approve with one tap from the home-page warning card. */
@@ -80,11 +81,11 @@ export async function runContentAudit(admin: SupabaseClient): Promise<AuditSumma
   const list = events ?? [];
   const now = new Date();
 
-  const [{ data: infoBlocks }, { data: rooming }, { data: entrantRows }, { data: knowledge }] =
+  const [{ data: infoBlocks }, rooming, entrantRows, { data: knowledge }] =
     await Promise.all([
       admin.from("event_info_blocks").select("event_id, venue_address, venue_lat, venue_lng, packing_list, route_description, faqs, emergency_contacts"),
-      admin.from("event_rooming").select("event_id, entrant_id, full_name, tent_number"),
-      admin.from("event_entrants").select("event_id, entrant_id, category, batch, tshirt_size, jacket_size"),
+      allRows<any>(() => admin.from("event_rooming").select("event_id, entrant_id, full_name, tent_number").order("id")),
+      allRows<any>(() => admin.from("event_entrants").select("event_id, entrant_id, category, batch, tshirt_size, jacket_size").order("id")),
       admin.from("event_bot_knowledge").select("event_id, refreshed_at, last_error, content"),
     ]);
 

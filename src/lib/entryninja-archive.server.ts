@@ -3,6 +3,7 @@
 // who has ever entered with us exists in our roster, with their ID hash stored
 // and their entrant record linked to their app profile where we can match it.
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { allRows } from "@/lib/all-rows";
 import { fetchEnEvents, type EnEvent } from "./entryninja.server";
 import { resolveOrCreateEvent, syncEnEvent } from "./entryninja-sync.server";
 
@@ -109,21 +110,23 @@ export async function backfillArchiveChunk(
 export async function linkEntrantsToAccounts(
   supabase: AnyClient,
 ): Promise<{ checked: number; linked: number; errors: string[] }> {
-  const { data: profiles } = await supabase.from("profiles").select("id, email");
+  const profiles = await allRows<any>(() => supabase.from("profiles").select("id, email").order("id"));
   const byEmail = new Map<string, string>();
-  for (const p of (profiles ?? []) as { id: string; email: string | null }[]) {
+  for (const p of profiles as { id: string; email: string | null }[]) {
     if (p.email) byEmail.set(p.email.trim().toLowerCase(), p.id);
   }
 
-  const { data: entrants } = await supabase
+  // Read the whole unlinked list before linking, so updates cannot shift later pages.
+  const entrants = await allRows<any>(() => supabase
     .from("entrants")
     .select("id, email, user_id")
     .is("user_id", null)
-    .not("email", "is", null);
+    .not("email", "is", null)
+    .order("id"));
 
   const errors: string[] = [];
   let linked = 0;
-  for (const e of (entrants ?? []) as { id: string; email: string | null }[]) {
+  for (const e of entrants as { id: string; email: string | null }[]) {
     const uid = byEmail.get((e.email ?? "").trim().toLowerCase());
     if (!uid) continue;
     const { error } = await supabase.from("entrants").update({ user_id: uid }).eq("id", e.id);

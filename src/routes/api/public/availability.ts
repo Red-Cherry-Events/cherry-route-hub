@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { allRows } from "@/lib/all-rows";
 import { buildAvailability } from "@/lib/public-availability";
 
 const cors = {
@@ -27,11 +28,13 @@ export const Route = createFileRoute("/api/public/availability")({
           .eq("slug", slug)
           .maybeSingle();
         if (!ev || ev.is_public !== true || ev.is_review_event === true || ev.is_unlisted === true) return notFound();
-        const { data: rows, error } = await supabaseAdmin
-          .from("event_entrants")
-          .select("category")
-          .eq("event_id", ev.id)
-          .limit(10000);
+        let rows: { category: string | null }[] = [];
+        let error = false;
+        try {
+          rows = await allRows(() => supabaseAdmin.from("event_entrants").select("category").eq("event_id", ev.id).order("id"));
+        } catch {
+          error = true;
+        }
         if (error) {
           return Response.json({ error: "temporarily unavailable" }, { status: 503, headers: { ...cors, "cache-control": "no-store" } });
         }

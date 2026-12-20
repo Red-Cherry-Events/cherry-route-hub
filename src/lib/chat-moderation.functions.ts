@@ -55,3 +55,28 @@ export const reportChatMessage = createServerFn({ method: "POST" })
     }
     return { ok: true, duplicate: false };
   });
+
+/**
+ * Display names for the riders who posted on an event's chat board. Riders can
+ * only read their own profile, so names are looked up here, and only for the
+ * authors of messages the caller is allowed to read (RLS on the first query).
+ */
+export const chatAuthorNames = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ eventId: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }): Promise<Record<string, string>> => {
+    const { data: msgs, error } = await context.supabase
+      .from("event_chat_messages")
+      .select("author_id")
+      .eq("event_id", data.eventId)
+      .order("created_at", { ascending: false })
+      .limit(300);
+    if (error) throw new Error("Could not load chat names");
+    const ids = Array.from(new Set((msgs ?? []).map((m) => m.author_id).filter(Boolean)));
+    if (!ids.length) return {};
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: profiles } = await supabaseAdmin.from("profiles").select("id, full_name").in("id", ids);
+    const names: Record<string, string> = {};
+    for (const p of profiles ?? []) if (p.full_name) names[p.id] = p.full_name;
+    return names;
+  });

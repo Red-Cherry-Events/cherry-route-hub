@@ -1,6 +1,7 @@
 // Server-only notification fan-out: resolves the audience, writes the
 // notification record, and pushes to every registered device.
 import { sendWebPush, type PushTarget } from "./push.server";
+import { allRows } from "@/lib/all-rows";
 import {
   loadOptOuts,
   normalizePhone,
@@ -83,12 +84,13 @@ async function resolveUserIds(
 
   if (!input.eventId) return { userIds: [], phones: [] };
 
-  let q = admin.from("event_entrants").select("entrant_id, batch").eq("event_id", input.eventId);
-  if (input.audience === "batch" && input.batch) q = q.eq("batch", input.batch);
-  const { data: rows, error } = await q;
-  if (error) throw error;
+  const rows = await allRows<any>(() => {
+    let q = admin.from("event_entrants").select("entrant_id, batch").eq("event_id", input.eventId);
+    if (input.audience === "batch" && input.batch) q = q.eq("batch", input.batch);
+    return q.order("id");
+  });
 
-  const entrantIds = Array.from(new Set((rows ?? []).map((r: any) => r.entrant_id).filter(Boolean)));
+  const entrantIds = Array.from(new Set(rows.map((r: any) => r.entrant_id).filter(Boolean)));
   if (!entrantIds.length) return { userIds: [], phones: [] };
 
   const userIds = new Set<string>();
@@ -126,18 +128,19 @@ export async function dispatchNotification(input: DispatchInput): Promise<Dispat
   const { userIds, phones } = await resolveUserIds(admin, input);
 
   // Devices (skipped entirely for WhatsApp-only broadcasts)
-  let subQuery = admin.from("push_subscriptions").select("id, user_id, endpoint, p256dh, auth");
-  if (input.skipPush) subQuery = subQuery.eq("user_id", "00000000-0000-0000-0000-000000000000");
-
-  if (userIds !== null) {
-    if (!userIds.length) subQuery = subQuery.eq("user_id", "00000000-0000-0000-0000-000000000000");
-    else subQuery = subQuery.in("user_id", userIds.slice(0, 1000));
+  // Every device is read, in pages and in chunks of riders, so a big audience is never cut at 1,000.
+  const subs: any[] = [];
+  if (!input.skipPush) {
+    const readSubs = (ids: string[] | null) => allRows<any>(() => {
+      const q = admin.from("push_subscriptions").select("id, user_id, endpoint, p256dh, auth");
+      return (ids ? q.in("user_id", ids) : q).order("id");
+    });
+    if (userIds === null) subs.push(...(await readSubs(null)));
+    else for (let i = 0; i < userIds.length; i += 300) subs.push(...(await readSubs(userIds.slice(i, i + 300))));
   }
-  const { data: subs, error: subErr } = await subQuery;
-  if (subErr) throw subErr;
 
   // Preference filtering (urgent safety alerts ignore preferences)
-  let targets = (subs ?? []) as Array<PushTarget & { user_id: string }>;
+  let targets = subs as Array<PushTarget & { user_id: string }>;
   const col = prefColumn(kind);
   if (!urgent && col && targets.length) {
     const uniqueUsers = Array.from(new Set(targets.map((t) => t.user_id)));

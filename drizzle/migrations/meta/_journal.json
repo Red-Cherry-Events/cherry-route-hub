@@ -484,6 +484,20 @@
       "when": 1797133813193,
       "tag": "0068_add_unlisted_jonkershoek_route",
       "breakpoints": true
+    },
+    {
+      "idx": 69,
+      "version": "7",
+      "when": 1797759029834,
+      "tag": "0069_faster_analytics_reports",
+      "breakpoints": true
+    },
+    {
+      "idx": 70,
+      "version": "7",
+      "when": 1797759114914,
+      "tag": "0070_live_tracking_recent_points",
+      "breakpoints": true
     }
   ]
 }

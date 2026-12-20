@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { allRows } from "@/lib/all-rows";
 import { z } from "zod";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -67,10 +68,12 @@ export const previewAudience = createServerFn({ method: "POST" })
     }
     if (!data.eventId) return { devices: 0, riders: 0 };
 
-    let q = admin.from("event_entrants").select("entrant_id").eq("event_id", data.eventId);
-    if (data.audience === "batch" && data.batch) q = q.eq("batch", data.batch);
-    const { data: rows } = await q;
-    const entrantIds = Array.from(new Set((rows ?? []).map((r: any) => r.entrant_id).filter(Boolean)));
+    const rows = await allRows<any>(() => {
+      let q = admin.from("event_entrants").select("entrant_id").eq("event_id", data.eventId);
+      if (data.audience === "batch" && data.batch) q = q.eq("batch", data.batch);
+      return q.order("id");
+    });
+    const entrantIds = Array.from(new Set(rows.map((r: any) => r.entrant_id).filter(Boolean)));
     if (!entrantIds.length) return { devices: 0, riders: 0 };
 
     const userIds = new Set<string>();
@@ -82,11 +85,16 @@ export const previewAudience = createServerFn({ method: "POST" })
       for (const e of ents ?? []) if (e.user_id) userIds.add(e.user_id);
     }
     if (!userIds.size) return { devices: 0, riders: 0 };
-    const { count } = await admin
-      .from("push_subscriptions")
-      .select("id", { count: "exact", head: true })
-      .in("user_id", Array.from(userIds).slice(0, 1000));
-    return { devices: count ?? 0, riders: userIds.size };
+    const ids = Array.from(userIds);
+    let devices = 0;
+    for (let i = 0; i < ids.length; i += 300) {
+      const { count } = await admin
+        .from("push_subscriptions")
+        .select("id", { count: "exact", head: true })
+        .in("user_id", ids.slice(i, i + 300));
+      devices += count ?? 0;
+    }
+    return { devices, riders: userIds.size };
   });
 
 export const listNotifications = createServerFn({ method: "GET" })

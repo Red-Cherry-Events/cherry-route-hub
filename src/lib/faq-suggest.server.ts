@@ -1,6 +1,7 @@
 // Server-only: turns real rider questions + admin answers into draft FAQ entries
 // for the learned knowledge base, and reports questions the bot could not answer.
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { allRows } from "@/lib/all-rows";
 
 const BOT_MISS_MARKER = "couldn't find a confident answer";
 
@@ -41,12 +42,12 @@ async function findPairs(admin: SupabaseClient<any, any, any>, sinceDays = 14): 
   );
 
   // Skip messages already turned into a draft.
-  const { data: existing } = await admin
+  const existing = await allRows<any>(() => admin
     .from("event_faq_learned")
     .select("source_message_id")
     .not("source_message_id", "is", null)
-    .limit(2000);
-  const done = new Set((existing ?? []).map((r: any) => r.source_message_id as string));
+    .order("id"));
+  const done = new Set(existing.map((r: any) => r.source_message_id as string));
 
   const byThread = new Map<string, Msg[]>();
   for (const m of rows) {

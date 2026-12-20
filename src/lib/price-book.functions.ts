@@ -1,6 +1,7 @@
 // Admin-only server functions for the per-event price book that powers the
 // "amount owing" figure riders see (Entry Ninja's API has no money values).
 import { createServerFn } from "@tanstack/react-start";
+import { allRows } from "@/lib/all-rows";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { checkIsAdmin } from "./is-admin";
@@ -65,9 +66,9 @@ export const getPriceBook = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { collectPriceLabels } = await import("./price-book.server");
 
-    const [{ data: ev }, { data: entrants }, { data: prices }] = await Promise.all([
+    const [{ data: ev }, entrants, { data: prices }] = await Promise.all([
       supabaseAdmin.from("events").select("id, name, event_date").eq("id", data.eventId).maybeSingle(),
-      supabaseAdmin.from("event_entrants").select("category, extras, paid").eq("event_id", data.eventId),
+      allRows(() => supabaseAdmin.from("event_entrants").select("category, extras, paid").eq("event_id", data.eventId).order("id")),
       supabaseAdmin
         .from("event_price_book")
         .select("kind, label, price_cents")

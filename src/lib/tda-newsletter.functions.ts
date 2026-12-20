@@ -1,4 +1,5 @@
 import { createServerFn } from '@tanstack/react-start';
+import { allRows } from "@/lib/all-rows";
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 import { z } from 'zod';
 export const manageTdaNewsletter=createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator((v:unknown)=>z.object({action:z.enum(['list','preview','test','toggle','retry']),number:z.number().int().min(1).max(4).optional(),enabled:z.boolean().optional(),id:z.string().uuid().optional()}).parse(v)).handler(async({context,data})=>{
@@ -15,8 +16,7 @@ export const manageTdaNewsletter=createServerFn({method:'POST'}).middleware([req
     if(data.action==='test') return sendNewsletterTest(admin,identity.user.email,String(identity.user.user_metadata?.full_name??''),data.number);
     return newsletterPreview(admin,data.number,'Shaun','https://riderhub.redcherryevents.co.za/tda-newsletter-unsubscribe?test=1');
   }
-  const {data:rows,error:re}=await context.supabase.from('tda_newsletter_signups').select('id,email,name,source,consent_at,status,next_email,series_started_at,everlytic_synced,everlytic_error').order('consent_at',{ascending:false}).limit(2000);
+  const rows=await allRows(()=>context.supabase.from('tda_newsletter_signups').select('id,email,name,source,consent_at,status,next_email,series_started_at,everlytic_synced,everlytic_error').order('consent_at',{ascending:false}).order('id')).catch(()=>{throw Error('Could not load sign-ups');});
   const {data:config}=await context.supabase.from('tda_newsletter_campaign').select('*').eq('id',true).maybeSingle();
-  if(re) throw Error('Could not load sign-ups');
-  return {rows:rows??[],config:config??{enabled:false,delivery_verified:false}};
+  return {rows,config:config??{enabled:false,delivery_verified:false}};
 });

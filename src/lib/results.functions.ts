@@ -1,4 +1,5 @@
 import { canReadResults } from "@/lib/security-rules";
+import { allRows } from "@/lib/all-rows";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -114,14 +115,14 @@ export const getEventRiders = createServerFn({ method: "GET" })
       return { status: "locked", opens_at: opensAt, event_date: eventDate, riders: [] };
 
 
-    const { data: rows, error } = await supabaseAdmin
+    const rows = await allRows<any>(() => supabaseAdmin
       .from("event_entrants")
       .select(
         "id, category, batch, bib_number, started_at, finished_at, entrants:entrants!inner(full_name, age_band, user_id)",
       )
-      .eq("event_id", data.eventId);
-    if (error) throw new Error(error.message);
-    const riders = (rows ?? [])
+      .eq("event_id", data.eventId)
+      .order("id"));
+    const riders = rows
       .map((r: any) => ({
         id: String(r.id),
         full_name: String(r.entrants?.full_name ?? ""),
@@ -175,14 +176,14 @@ export const getEventResults = createServerFn({ method: "GET" })
       .eq("event_id", data.eventId)
       .order("sort_order", { ascending: true });
 
-    const { data: rows } = await supabaseAdmin
+    const rows = await allRows(() => supabaseAdmin
       .from("event_results")
       .select(
         "id, result_set_id, bib_number, full_name, category, batch, position, time_text, time_ms, gap_text, status, extras",
       )
       .eq("event_id", data.eventId)
       .order("position", { ascending: true, nullsFirst: false })
-      .limit(5000);
+      .order("id"));
 
     const raceId = ((ev?.myriad_race_id as string | null) ?? "").trim() || null;
     const exclusions = parseResultExclusions(ev?.result_exclusions);
@@ -419,10 +420,11 @@ export const importEventResults = createServerFn({ method: "POST" })
       setId = created.id as string;
     }
 
-    const { data: entrants } = await supabaseAdmin
+    const entrants = await allRows<any>(() => supabaseAdmin
       .from("event_entrants")
       .select("id, bib_number, entrants:entrants!inner(full_name)")
-      .eq("event_id", data.eventId);
+      .eq("event_id", data.eventId)
+      .order("id"));
 
     const prepared = buildResultRows({
       eventId: data.eventId,

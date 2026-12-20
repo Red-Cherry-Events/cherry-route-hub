@@ -90,7 +90,7 @@ function AdminAnalytics() {
     [days],
   );
 
-  const { data, isLoading, refetch, isFetching } = useQuery({
+  const { data, isLoading, isError, refetch, isFetching } = useQuery({
     queryKey: ["analytics-summary", rangeKey],
     queryFn: async (): Promise<Summary> => {
       const { data, error } = await supabase.rpc("analytics_summary", { _since: since });
@@ -190,21 +190,39 @@ function AdminAnalytics() {
 
       {isLoading ? (
         <p className="text-sm text-ink-soft">Loading analytics…</p>
+      ) : isError || !data ? (
+        <div role="alert" className="rounded-2xl border border-border bg-card p-5">
+          <p className="text-sm font-semibold text-ink">The analytics could not be loaded.</p>
+          <p className="mt-1 text-sm text-ink-soft">Nothing is lost. Try again, or pick a shorter period.</p>
+          <button
+            type="button"
+            onClick={() => void refetch()}
+            className="mt-3 rounded-lg bg-ink px-3 py-2 text-xs font-semibold text-white"
+          >
+            Try again
+          </button>
+        </div>
       ) : (
         <div className="space-y-5">
           <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
             <Stat icon={Users} label="Visitors" value={sessions.size} sub={`${signedIn.size} signed in`} />
-            <Stat icon={Eye} label="Page views" value={views.length} sub={`${perPage.length} unique screens`} />
+            <Stat icon={Eye} label="Page views" value={views.length} sub={`${uniqueScreens} unique screens`} />
             <Stat icon={Timer} label="Avg time on page" value={fmtDuration(avgSession)} sub="Per screen visit" />
             <Stat icon={Activity} label="Single-screen visits" value={`${bounced}%`} sub="Left after one screen" />
           </div>
 
           <Card title="Traffic">
-            <div className="flex h-40 items-end gap-1">
+            {/* The gap shrinks as days are added: a fixed gap is wider than a phone screen at 90 days and squeezes every bar to nothing. */}
+            <div
+              role="img"
+              aria-label={`Page views per day, ${trend[0]?.date ?? ""} to ${trend[trend.length - 1]?.date ?? ""}`}
+              className="flex h-40 items-end"
+              style={{ gap: trend.length > 45 ? 1 : trend.length > 14 ? 2 : 4 }}
+            >
               {trend.map((t) => (
-                <div key={t.date} className="group relative flex-1">
+                <div key={t.date} data-testid="traffic-bar" className="group relative min-w-0 flex-1">
                   <div
-                    className="w-full rounded-t bg-cherry/80 transition group-hover:bg-cherry"
+                    className="w-full min-w-px rounded-t-sm bg-cherry/80 transition group-hover:bg-cherry"
                     style={{ height: `${Math.max(2, (t.views / maxViews) * 150)}px` }}
                   />
                   <div className="pointer-events-none absolute -top-9 left-1/2 z-10 hidden -translate-x-1/2 whitespace-nowrap rounded-md bg-ink px-2 py-1 text-[10px] font-semibold text-white group-hover:block">

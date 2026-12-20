@@ -1,6 +1,7 @@
 // Server-only loyalty engine: backfill riders from Entry Ninja, value events,
 // recalculate the points ledger and mint coupon codes.
 import { randomBytes } from "crypto";
+import { allRows } from "@/lib/all-rows";
 import { fetchEnEvents, fetchEnEntries } from "./entryninja.server";
 import { hashIdNumber, idNumberLast4 } from "./id-hash.server";
 import { DEFAULT_LOYALTY_SETTINGS, parseLoyaltySettings, type LoyaltySettings } from "./loyalty";
@@ -435,12 +436,13 @@ export async function applyPriceBasedValues(
   if (eventIds.length) {
     const amounts = new Map<string, number[]>();
     for (const batch of chunk(eventIds, 50)) {
-      const { data } = await supabase
+      const data = await allRows<any>(() => supabase
         .from("event_entrants")
         .select("event_id, amount_due_cents")
         .in("event_id", batch)
-        .not("amount_due_cents", "is", null);
-      for (const r of (data ?? []) as { event_id: string; amount_due_cents: number }[]) {
+        .not("amount_due_cents", "is", null)
+        .order("id"));
+      for (const r of data as { event_id: string; amount_due_cents: number }[]) {
         if (!r.amount_due_cents || r.amount_due_cents <= 0) continue;
         const list = amounts.get(r.event_id) ?? [];
         list.push(r.amount_due_cents);

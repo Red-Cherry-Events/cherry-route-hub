@@ -1,6 +1,7 @@
 // Podium maths: works out each prize category's standings from timing results
 // plus the entry roster (class + gender from Entry Ninja). Server-only.
 import { courseMismatch } from "./result-course";
+import { allRows } from "@/lib/all-rows";
 import { isResultExcluded, parseResultExclusions } from './result-exclusions';
 import { reviewResults, timedCourse, ridingDay, flagFastPodium, type ResultsIssue } from './results-anomalies';
 export type PodiumCategory = {
@@ -123,9 +124,9 @@ export async function computePodium(eventId: string, depth: number): Promise<Pod
   }
   if (!rows.length) {
     const { data: s } = await (supabaseAdmin as any).from("event_result_sets").select("id, label").eq("event_id", eventId);
-    const { data: r } = await (supabaseAdmin as any)
-      .from("event_results").select("full_name, bib_number, category, time_ms, result_set_id, position").eq("event_id", eventId).limit(5000);
-    rows = (r ?? []).map((x: any) => ({ ...x, result_set_id: String(x.result_set_id) }));
+    const r = await allRows<any>(() => (supabaseAdmin as any)
+      .from("event_results").select("full_name, bib_number, category, time_ms, result_set_id, position").eq("event_id", eventId).order("id"));
+    rows = r.map((x: any) => ({ ...x, result_set_id: String(x.result_set_id) }));
     setIds = (s ?? []).map((x: any) => String(x.id));
     setLabels = new Map((s ?? []).map((x: any) => [String(x.id), String(x.label ?? "")]));
   }

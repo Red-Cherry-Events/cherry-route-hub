@@ -31,14 +31,22 @@ function ChatReports() {
       let query = supabase
         .from("chat_reports")
         .select(
-          "id, reason, status, created_at, message_id, event:events(name), message:event_chat_messages(body, hidden, author_id, created_at, profiles:profiles(full_name))",
+          "id, reason, status, created_at, message_id, event:events(name), message:event_chat_messages(body, hidden, author_id, created_at)",
         )
         .order("created_at", { ascending: false })
         .limit(200);
       if (!showResolved) query = query.eq("status", "open");
       const { data, error } = await query;
       if (error) throw error;
-      return (data ?? []) as any[];
+      const rows = (data ?? []) as any[];
+      // Author names are read separately: chat messages have no direct link to profiles.
+      const ids = Array.from(new Set(rows.map((r) => r.message?.author_id).filter(Boolean))) as string[];
+      if (ids.length) {
+        const { data: people } = await supabase.from("profiles").select("id, full_name").in("id", ids);
+        const names = new Map((people ?? []).map((p) => [p.id, p.full_name]));
+        for (const r of rows) if (r.message) r.message.profiles = { full_name: names.get(r.message.author_id) ?? null };
+      }
+      return rows;
     },
   });
 

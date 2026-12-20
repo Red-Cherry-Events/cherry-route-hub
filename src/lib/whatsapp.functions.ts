@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { allRows } from "@/lib/all-rows";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
@@ -146,19 +147,21 @@ export const previewWhatsAppAudience = createServerFn({ method: "POST" })
 
     let entrantIds: string[] = [];
     if (data.audience === "all") {
-      const { data: rows } = await admin.from("entrants").select("phone").limit(5000);
+      const rows = await allRows<any>(() => admin.from("entrants").select("phone").not("phone", "is", null).order("id"));
       const phones = Array.from(
-        new Set((rows ?? []).map((r: any) => normalizePhone(r.phone ?? "")).filter(Boolean)),
+        new Set(rows.map((r: any) => normalizePhone(r.phone ?? "")).filter(Boolean)),
       ) as string[];
       const optedOut = await loadOptOuts(admin, phones);
       return { phones: phones.length, optedOut: optedOut.size, reachable: phones.length - optedOut.size };
     }
 
     if (!data.eventId) return { phones: 0, optedOut: 0, reachable: 0 };
-    let q = admin.from("event_entrants").select("entrant_id").eq("event_id", data.eventId);
-    if (data.audience === "batch" && data.batch) q = q.eq("batch", data.batch);
-    const { data: rows } = await q;
-    entrantIds = Array.from(new Set((rows ?? []).map((r: any) => r.entrant_id).filter(Boolean)));
+    const rows = await allRows<any>(() => {
+      let q = admin.from("event_entrants").select("entrant_id").eq("event_id", data.eventId);
+      if (data.audience === "batch" && data.batch) q = q.eq("batch", data.batch);
+      return q.order("id");
+    });
+    entrantIds = Array.from(new Set(rows.map((r: any) => r.entrant_id).filter(Boolean)));
     if (!entrantIds.length) return { phones: 0, optedOut: 0, reachable: 0 };
 
     const phones = new Set<string>();

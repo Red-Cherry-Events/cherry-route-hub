@@ -5,7 +5,7 @@ import {hasTdaEntry,processTdaNewsletter} from './tda-newsletter.server';
 function readAdmin(entries:unknown[]){
   return {from(table:string){
     const value=table==='events'?{data:[{id:'dar'},{id:'ny'}]}:{data:entries};
-    const q={select(){return q;},in(){return q;},limit(){return Promise.resolve(value);},then(resolve:(v:unknown)=>unknown){return Promise.resolve(value).then(resolve);}};
+    const q={select(){return q;},in(){return q;},order(){return q;},range(from:number,to:number){return Promise.resolve({data:(value.data as unknown[]).slice(from,to+1),error:null});},limit(){return Promise.resolve(value);},then(resolve:(v:unknown)=>unknown){return Promise.resolve(value).then(resolve);}};
     return q;
   }};
 }

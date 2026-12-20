@@ -1,6 +1,7 @@
 // Admin view of what rider emails would actually print right now — built with the
 // same helpers the mailer uses, so the page can never drift from the real email.
 import { createServerFn } from "@tanstack/react-start";
+import { allRows } from "@/lib/all-rows";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 async function assertAdmin(context: { supabase: any; userId: string }) {
@@ -41,11 +42,11 @@ export const listEmailContent = createServerFn({ method: "POST" })
     const byEvent = new Map((syncs ?? []).map((s: any) => [s.event_id, s]));
 
     // Trip-split events send a different schedule per trip — show each one.
-    const { data: catRows } = await supabaseAdmin
+    const catRows = await allRows<any>(() => supabaseAdmin
       .from("event_entrants")
       .select("event_id, category")
       .in("event_id", ids.length ? ids : ["00000000-0000-0000-0000-000000000000"])
-      .limit(5000);
+      .order("id"));
     const tripsByEvent = new Map<string, string[]>();
     for (const r of (catRows ?? []) as any[]) {
       const cat = String(r.category ?? "");

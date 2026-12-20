@@ -75,6 +75,7 @@ test("processDueWorkflowEmails reuses one calendar event read for two recipients
       select: () => { if (table === "events") reads++; return query; },
       eq: () => query, is: () => query, order: () => query, limit: () => query,
       delete: () => query, lt: () => query,
+      range: async (from, to) => ({ data: (queries[table] ?? []).slice(from, to + 1), error: null }),
       insert: async () => ({}), upsert: async () => ({}),
       then: resolve => resolve({ data: queries[table] }),
     }; return query;

@@ -25,7 +25,7 @@ import { createFileRoute, Link, notFound, useNavigate, useRouter, useRouterState
 import { trackAction, trackActionThrottled, useClickTracking, useSectionTracking, useTabTracking, type TabSource } from "@/lib/event-analytics";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { reportChatMessage } from "@/lib/chat-moderation.functions";
+import { chatAuthorNames, reportChatMessage } from "@/lib/chat-moderation.functions";
 import { askEventBot } from "@/lib/event-bot.functions";
 import { AiConsentNotice, AiReplyNote, useAiConsent } from "@/lib/ai-consent";
 import { fetchEventSponsors } from "@/lib/event-sponsors.functions";
@@ -1668,6 +1668,7 @@ function ChatPanel({ eventId, userId }: { eventId: string; userId: string | null
   const [reason, setReason] = useState("");
   const [showRules, setShowRules] = useState(false);
   const reportFn = useServerFn(reportChatMessage);
+  const namesFn = useServerFn(chatAuthorNames);
   const rulesKey = userId ? `rch-chat-rules-ok:${userId}` : "";
 
   const blocksQ = useQuery({
@@ -1685,12 +1686,18 @@ function ChatPanel({ eventId, userId }: { eventId: string; userId: string | null
     queryFn: async () => {
       const { data, error } = await supabase
         .from("event_chat_messages")
-        .select("id, event_id, author_id, body, created_at, pinned, share_whatsapp, hidden, profiles:profiles(full_name)")
+        .select("id, event_id, author_id, body, created_at, pinned, share_whatsapp, hidden")
         .eq("event_id", eventId)
         .order("created_at", { ascending: false })
         .limit(300);
       if (error) throw error;
-      return (data ?? []).reverse();
+      // Names come from a separate lookup; if it fails the board still shows, with "Rider" as the name.
+      const names: Record<string, string> = (data ?? []).length
+        ? await namesFn({ data: { eventId } }).catch(() => ({}))
+        : {};
+      return (data ?? [])
+        .map((m) => ({ ...m, profiles: names[m.author_id] ? { full_name: names[m.author_id] } : null }))
+        .reverse();
     },
   });
 

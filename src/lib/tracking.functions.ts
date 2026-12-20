@@ -1,6 +1,7 @@
 // Live rider tracking — server functions.
 // Riders upload batched GPS points; spectators read the latest position per rider.
 import { visibleInBackend } from "@/lib/event-window";
+import { allRows } from "@/lib/all-rows";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -366,13 +367,23 @@ export const fetchLiveTracking = createServerFn({ method: "GET" })
       return { riders: reviewDemoPositions({ lat: -34.0745, lng: 18.889 }), activeSos: 0, since };
     }
     if (!staff && !canPublishTracking(event)) return { riders: [], activeSos: 0, since };
-    const { data: points, error } = await table(supabaseAdmin, "tracking_points")
-      .select("user_id, entrant_id, lat, lng, accuracy_m, battery_pct, recorded_at")
-      .eq("event_id", data.eventId)
-      .gte("recorded_at", since)
-      .order("recorded_at", { ascending: false })
-      .limit(20000);
+    // One database-side read of each rider's latest fixes (newest first) plus their first fix of
+    // the day. Reading raw rows stops at 1,000 fixes, which dropped quiet riders off a busy map.
+    const { data: recent, error } = await (supabaseAdmin as any).rpc("live_tracking_recent_points", {
+      _event_id: data.eventId,
+      _since: since,
+      _window_seconds: Math.ceil(STOPPED_WINDOW_MS / 1000),
+    });
     if (error) throw new Error(error.message);
+    const points = (Array.isArray(recent) ? recent : []) as {
+      user_id: string;
+      entrant_id: string | null;
+      lat: number;
+      lng: number;
+      accuracy_m: number | null;
+      battery_pct: number | null;
+      recorded_at: string;
+    }[];
 
     const latest = new Map<string, LiveRiderPosition>();
     const entrantIds = new Set<string>();
@@ -612,11 +623,12 @@ export const fetchSosAlerts = createServerFn({ method: "GET" })
         if (!names.has(p.id)) names.set(p.id, p.full_name ?? p.email ?? "Crew");
       if (data.eventId) {
         const entrantUserIds = sosRows.map((r) => r.user_id);
-        const { data: ee } = await supabaseAdmin
+        const ee = await allRows<any>(() => supabaseAdmin
           .from("event_entrants")
           .select("bib_number, entrants!inner(user_id)")
-          .eq("event_id", data.eventId);
-        for (const row of (ee ?? []) as unknown as {
+          .eq("event_id", data.eventId as string)
+          .order("id"));
+        for (const row of ee as unknown as {
           bib_number: string | null;
           entrants: { user_id: string | null } | null;
         }[]) {

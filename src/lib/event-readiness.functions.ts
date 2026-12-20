@@ -1,5 +1,6 @@
 // Admin-only: event ops readiness checklist + unanswered crew questions.
 import { createServerFn } from "@tanstack/react-start";
+import { allRows } from "@/lib/all-rows";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { READINESS_QUESTIONS, readinessRef } from "@/lib/event-readiness";
@@ -48,13 +49,12 @@ export const getEventReadiness = createServerFn({ method: "POST" })
         .in("rider_user_id", staffIds);
       const threadIds = (threads ?? []).map((t: any) => t.id as string);
       if (threadIds.length) {
-        const { data: msgs } = await supabaseAdmin
+        const list = await allRows<any>(() => supabaseAdmin
           .from("admin_qa_messages")
           .select("id, thread_id, body, is_bot, is_admin_msg, created_at")
           .in("thread_id", threadIds)
           .order("created_at", { ascending: true })
-          .limit(2000);
-        const list = (msgs ?? []) as any[];
+          .order("id"));
         for (let i = 1; i < list.length; i++) {
           const m = list[i];
           if (!m.is_bot || !String(m.body).includes("couldn't find a confident answer")) continue;

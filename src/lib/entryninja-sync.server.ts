@@ -1,5 +1,6 @@
 // Server-only: shared Entry Ninja -> app sync used by the admin action and the cron hook.
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { allRows } from "@/lib/all-rows";
 import { fetchEnEvents, fetchEnEntries, normaliseSize, toLineArray, linePrice, extractTeam, type EnEvent } from "./entryninja.server";
 import { ageBandFromSaId, normaliseGender } from "./age-band";
 import { hashIdNumber, idNumberLast4 } from "./id-hash.server";
@@ -228,12 +229,13 @@ export async function syncEnEvent(
   if (entries.length > 0 && errors.length === 0) {
     try {
       const liveIds = new Set(entries.map((e) => String(e.id)));
-      const { data: synced } = await supabase
+      const synced = await allRows<any>(() => supabase
         .from("event_entrants")
         .select("id, external_id")
         .eq("event_id", eventId)
-        .not("external_id", "is", null);
-      const stale = (synced ?? []).filter((r: any) => !liveIds.has(String(r.external_id))).map((r: any) => r.id);
+        .not("external_id", "is", null)
+        .order("id"));
+      const stale = synced.filter((r: any) => !liveIds.has(String(r.external_id))).map((r: any) => r.id);
       if (stale.length) await supabase.from("event_entrants").delete().in("id", stale);
     } catch (err) {
       errors.push(`cleanup: ${(err as Error).message}`);

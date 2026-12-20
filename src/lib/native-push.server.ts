@@ -1,3 +1,4 @@
+import { allRows } from "./all-rows";
 // Server-only: push to the iOS / Android store apps through Firebase Cloud
 // Messaging (HTTP v1). Web Push for browsers stays in push.server.ts.
 //
@@ -157,11 +158,14 @@ export async function dispatchNativePush(
   if (opts.skip || !nativePushConfigured()) return none;
   if (opts.userIds !== null && opts.userIds.length === 0) return none;
 
-  let q = admin.from("native_push_tokens").select("id, user_id, token, platform");
-  if (opts.userIds !== null) q = q.in("user_id", opts.userIds.slice(0, 1000));
-  const { data, error } = await q;
-  if (error) throw error;
-  let targets = (data ?? []) as NativePushTarget[];
+  const readTokens = (ids: string[] | null) => allRows<any>(() => {
+    const q = admin.from("native_push_tokens").select("id, user_id, token, platform");
+    return (ids ? q.in("user_id", ids) : q).order("id");
+  });
+  const data: any[] = [];
+  if (opts.userIds === null) data.push(...(await readTokens(null)));
+  else for (let i = 0; i < opts.userIds.length; i += 300) data.push(...(await readTokens(opts.userIds.slice(i, i + 300))));
+  let targets = data as NativePushTarget[];
 
   const col = opts.kind === "news" ? "news" : opts.kind === "event_reminder" ? "event_reminders" : null;
   if (!opts.urgent && col && targets.length) {

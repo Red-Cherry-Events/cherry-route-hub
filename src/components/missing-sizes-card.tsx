@@ -1,4 +1,5 @@
 import { csvCell as secureCsvCell } from "@/lib/security-rules";
+import { allRows } from "@/lib/all-rows";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronDown, Download, Shirt } from "lucide-react";
@@ -23,13 +24,13 @@ async function fetchMissing(eventId: string) {
     .maybeSingle();
   const flags = eventApparel(ev);
   if (!flags.tshirt && !flags.jacket) return { flags, rows: [] as MissingRow[] };
-  const { data, error } = await supabase
+  const data = await allRows<any>(() => supabase
     .from("event_entrants")
     .select("bib_number, registration_ref, tshirt_size, jacket_size, entrant:entrants(full_name, email, phone)")
-    .eq("event_id", eventId);
-  if (error) throw error;
+    .eq("event_id", eventId)
+    .order("id"));
   const rows: MissingRow[] = [];
-  for (const r of (data ?? []) as any[]) {
+  for (const r of data) {
     const noTshirt = flags.tshirt && !hasSize(r.tshirt_size);
     const noJacket = flags.jacket && !hasSize(r.jacket_size);
     if (!noTshirt && !noJacket) continue;

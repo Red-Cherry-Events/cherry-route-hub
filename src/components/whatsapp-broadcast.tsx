@@ -1,4 +1,5 @@
 import { visibleInBackend } from "@/lib/event-window";
+import { allRows } from "@/lib/all-rows";
 // Admin WhatsApp broadcast panel: readiness, approved templates and sending.
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -52,8 +53,8 @@ export function WhatsappBroadcastPanel() {
     queryKey: ["wa", "batches", eventId],
     enabled: Boolean(eventId),
     queryFn: async () => {
-      const { data } = await supabase.from("event_entrants").select("batch").eq("event_id", eventId);
-      return Array.from(new Set((data ?? []).map((r: any) => r.batch).filter(Boolean))).sort();
+      const data = await allRows(() => supabase.from("event_entrants").select("batch").eq("event_id", eventId).order("id"));
+      return Array.from(new Set(data.map((r: any) => r.batch).filter(Boolean))).sort();
     },
   });
 

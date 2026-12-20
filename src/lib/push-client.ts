@@ -132,7 +132,7 @@ export async function disablePush(): Promise<void> {
   }
   if (typeof window === "undefined" || !("serviceWorker" in navigator)) return;
   const reg = await navigator.serviceWorker.getRegistration(SW_URL);
-  const sub = await reg?.pushManager.getSubscription();
+  const sub = await reg?.pushManager?.getSubscription();
   if (sub) {
     await removePushSubscription({ data: { endpoint: sub.endpoint } }).catch(() => undefined);
     await sub.unsubscribe().catch(() => undefined);
@@ -147,6 +147,6 @@ export async function hasActiveSubscription(): Promise<boolean> {
   }
   if (typeof window === "undefined" || !("serviceWorker" in navigator)) return false;
   const reg = await navigator.serviceWorker.getRegistration(SW_URL);
-  const sub = await reg?.pushManager.getSubscription();
+  const sub = await reg?.pushManager?.getSubscription();
   return Boolean(sub);
 }

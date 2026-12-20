@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { allRows } from "@/lib/all-rows";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -28,21 +29,20 @@ function RidersAdmin() {
   const profilesQ = useQuery({
     queryKey: ["admin", "profiles"],
     queryFn: async (): Promise<Profile[]> => {
-      const { data, error } = await supabase
+      const data = await allRows(() => supabase
         .from("profiles")
         .select("id,email,full_name,phone,entry_ninja_id,created_at")
-        .order("created_at", { ascending: false });
-      if (error) throw error;
-      return (data ?? []) as Profile[];
+        .order("created_at", { ascending: false })
+        .order("id"));
+      return data as Profile[];
     },
   });
 
   const rolesQ = useQuery({
     queryKey: ["admin", "user_roles"],
     queryFn: async (): Promise<RoleRow[]> => {
-      const { data, error } = await supabase.from("user_roles").select("user_id, role");
-      if (error) throw error;
-      return (data ?? []) as RoleRow[];
+      const data = await allRows(() => supabase.from("user_roles").select("user_id, role").order("id"));
+      return data as RoleRow[];
     },
   });
 

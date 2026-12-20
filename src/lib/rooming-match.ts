@@ -1,3 +1,4 @@
+import { allRows } from "./all-rows";
 // Shared logic that links a rooming-list row to a rider's real event entry.
 // Used by both the admin CSV/Excel import and the hourly Google Sheet sync, so
 // both paths behave identically.
@@ -109,12 +110,19 @@ type AnyClient = { from: (table: string) => any };
 
 /** Every entry for an event, flattened into match candidates. */
 export async function loadEntryCandidates(client: AnyClient, eventId: string): Promise<EntryCandidate[]> {
-  const { data, error } = await client
-    .from("event_entrants")
-    .select(
-      "id, entrant_id, bib_number, registration_ref, external_id, entrant:entrants(id, full_name, email, id_number_last4)",
-    )
-    .eq("event_id", eventId);
+  let data: any[] = [];
+  let error: unknown = null;
+  try {
+    data = await allRows<any>(() => client
+      .from("event_entrants")
+      .select(
+        "id, entrant_id, bib_number, registration_ref, external_id, entrant:entrants(id, full_name, email, id_number_last4)",
+      )
+      .eq("event_id", eventId)
+      .order("id"));
+  } catch (e) {
+    error = e;
+  }
   if (error) {
     console.warn("[rooming-match] candidates", error);
     return [];

@@ -1,4 +1,5 @@
 import { visibleInBackend } from "@/lib/event-window";
+import { allRows } from "@/lib/all-rows";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
@@ -58,8 +59,8 @@ function AdminNotifications() {
     queryKey: ["admin", "notif", "batches", eventId],
     enabled: Boolean(eventId),
     queryFn: async () => {
-      const { data } = await supabase.from("event_entrants").select("batch").eq("event_id", eventId);
-      return Array.from(new Set((data ?? []).map((r: any) => r.batch).filter(Boolean))).sort();
+      const data = await allRows(() => supabase.from("event_entrants").select("batch").eq("event_id", eventId).order("id"));
+      return Array.from(new Set(data.map((r: any) => r.batch).filter(Boolean))).sort();
     },
   });
 

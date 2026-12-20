@@ -13,6 +13,7 @@ mock.module("@/integrations/supabase/client.server", () => ({
   supabaseAdmin: { from: (table) => ({ select: () => ({ eq: () => ({
     maybeSingle: async () => ({ data: event }),
     limit: async () => ({ data: table === "event_entrants" ? roster : [] }),
+    order: () => ({ range: async (from, to) => ({ data: (table === "event_entrants" ? roster : []).slice(from, to + 1), error: null }) }),
   }) }) }) },
 }));
 mock.module("@/lib/myriad.server", () => ({ fetchRaceResults: async () => ({ rows, sets }) }));

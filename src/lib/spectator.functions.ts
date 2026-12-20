@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { allRows } from "@/lib/all-rows";
 import { z } from "zod";
 
 const Input = z.object({ eventId: z.string().uuid() });
@@ -27,15 +28,15 @@ export const getSpectatorRoster = createServerFn({ method: "GET" })
     if (evErr) throw new Error(evErr.message);
     if (!ev || !ev.spectator_mode || ev.is_unlisted) return [];
 
-    const { data: rows, error } = await supabaseAdmin
+    const rows = await allRows<any>(() => supabaseAdmin
       .from("event_entrants")
       .select(
         "id, category, batch, bib_number, started_at, finished_at, entrants:entrants!inner(full_name)",
       )
-      .eq("event_id", data.eventId);
-    if (error) throw new Error(error.message);
+      .eq("event_id", data.eventId)
+      .order("id"));
 
-    return (rows ?? []).map((r: any) => ({
+    return rows.map((r: any) => ({
       id: String(r.id),
       full_name: String(r.entrants?.full_name ?? ""),
       category: (r.category as string | null) ?? null,

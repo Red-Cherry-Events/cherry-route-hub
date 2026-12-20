@@ -2,6 +2,7 @@
 // event (route info, sponsors, logistics updates) with a delay between each
 // one. An hourly job sends whatever is due, one email per address per step.
 import { EmailAPIError } from "@lovable.dev/email-js";
+import { allRows } from "@/lib/all-rows";
 
 import { buildCyclingCalendar, sastDay, type CalendarSourceEvent } from "./cycling-calendar";
 import { normaliseBlocks } from "./email-blocks";
@@ -77,15 +78,14 @@ async function loadRecipients(admin: AnyClient, eventId: string, audience: Campa
   const interest: Recipient[] = [];
 
   if (audience !== "interest") {
-    const { data, error } = await admin
+    const data = await allRows<any>(() => admin
       .from("event_entrants")
       .select("id, created_at, extras, registration_ref, entrants(full_name, email)")
       .eq("event_id", eventId)
-      .limit(5000);
-    if (error) throw new Error(error.message);
+      .order("id"));
 
     const earliest = new Map<string, Recipient>();
-    for (const row of (data ?? []) as any[]) {
+    for (const row of data) {
       const email = String(row.entrants?.email ?? "").trim().toLowerCase();
       if (!email) continue;
       const existing = earliest.get(email);
@@ -106,15 +106,14 @@ async function loadRecipients(admin: AnyClient, eventId: string, audience: Campa
   }
 
   if (audience !== "entrants") {
-    const { data, error } = await admin
+    const data = await allRows<any>(() => admin
       .from("event_interest_signups")
       .select("id, email, name, created_at")
       .eq("event_id", eventId)
       .is("unsubscribed_at", null)
-      .limit(10000);
-    if (error) throw new Error(error.message);
+      .order("id"));
 
-    for (const row of (data ?? []) as any[]) {
+    for (const row of data) {
       const email = String(row.email ?? "").trim().toLowerCase();
       if (!email) continue;
       interest.push({
@@ -352,27 +351,28 @@ export async function processDueWorkflowEmails(
       .eq("status", "sending")
       .lt("sent_at", new Date(Date.now() - 15 * 60_000).toISOString());
 
-    const { data: sentRows } = await admin
+    // Every send must be read: a short list here would treat already-emailed riders as new.
+    const sentRows = await allRows<any>(() => admin
       .from("event_email_sends")
       .select("step_id, email, status")
       .eq("campaign_id", campaign.id)
-      .limit(20000);
-    const done = new Set(((sentRows ?? []) as any[]).map((r) => `${r.step_id}|${r.email}`));
+      .order("id"));
+    const done = new Set(sentRows.map((r) => `${r.step_id}|${r.email}`));
     const delivered = new Set(
-      ((sentRows ?? []) as any[]).filter((r) => r.status === "sent").map((r) => `${r.step_id}|${r.email}`),
+      sentRows.filter((r) => r.status === "sent").map((r) => `${r.step_id}|${r.email}`),
     );
 
     // Reminder steps only go to riders who received the previous step and
     // have not opened any copy of that guide yet.
     let openedSea = new Set<string>();
     if (steps.some((s) => s.template_name === "sea-to-sea-pre-event-reminder")) {
-      const { data: opened } = await admin
+      const opened = await allRows<any>(() => admin
         .from("email_sends")
         .select("recipient")
         .eq("template", "sea-to-sea-pre-event")
         .not("opened_at", "is", null)
-        .limit(20000);
-      openedSea = new Set(((opened ?? []) as any[]).map((r) => String(r.recipient).toLowerCase()));
+        .order("id"));
+      openedSea = new Set(opened.map((r) => String(r.recipient).toLowerCase()));
     }
 
 

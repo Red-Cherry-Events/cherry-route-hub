@@ -1,6 +1,7 @@
 // Helpers for the event price book (kept out of the .functions file so the
 // server-function splitter can't strip them).
 import { priceKey } from "./entry-pricing";
+import { allRows } from "./all-rows";
 
 export type PriceBookLabelRow = {
   kind: "category" | "extra";
@@ -62,15 +63,16 @@ export async function applyPriceBookToEntrants(
 ): Promise<{ priced: number; unpriced: number }> {
   const { priceEntry } = await import("./entry-pricing");
 
-  const [{ data: prices }, { data: rows }] = await Promise.all([
+  const [{ data: prices }, rows] = await Promise.all([
     admin
       .from("event_price_book")
       .select("id, event_id, kind, label, price_cents, notes")
       .eq("event_id", eventId),
-    admin
+    allRows<any>(() => admin
       .from("event_entrants")
       .select("id, category, extras, paid, amount_due_cents, amount_paid_cents")
-      .eq("event_id", eventId),
+      .eq("event_id", eventId)
+      .order("id")),
   ]);
 
   const book = (prices ?? []) as any[];

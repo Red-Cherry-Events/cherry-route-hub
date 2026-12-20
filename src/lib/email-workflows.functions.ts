@@ -1,6 +1,7 @@
 // Admin API for event email workflows — create a sequence of emails per event,
 // set the delay between them, preview one, and run the queue on demand.
 import { normaliseBlocks } from "@/lib/email-blocks";
+import { allRows } from "@/lib/all-rows";
 import { visibleInBackend } from "@/lib/event-window";
 import { createServerFn } from "@tanstack/react-start";
 import { workflowPartnerInput, workflowTestInput } from "./workflow-recipients";
@@ -47,14 +48,14 @@ export const listEmailWorkflows = createServerFn({ method: "POST" })
       .in("campaign_id", safeIds)
       .order("position", { ascending: true });
 
-    const { data: sends } = await supabaseAdmin
+    const sends = await allRows<any>(() => supabaseAdmin
       .from("event_email_sends")
       .select("step_id, campaign_id, status")
       .in("campaign_id", safeIds)
-      .limit(20000);
+      .order("id"));
 
     const countByStep = new Map<string, { sent: number; failed: number }>();
-    for (const s of (sends ?? []) as any[]) {
+    for (const s of sends) {
       const c = countByStep.get(s.step_id) ?? { sent: 0, failed: 0 };
       if (s.status === "failed") c.failed++;
       else c.sent++;
@@ -68,11 +69,11 @@ export const listEmailWorkflows = createServerFn({ method: "POST" })
     const eventIds = (events ?? []).map((e: any) => e.id);
     const safeEventIds = eventIds.length ? eventIds : ["00000000-0000-0000-0000-000000000000"];
 
-    const { data: entrantRows } = await (supabaseAdmin as any)
+    const entrantRows = await allRows<any>(() => (supabaseAdmin as any)
       .from("event_entrants")
       .select("event_id, welcome_email_sent_at")
       .in("event_id", safeEventIds)
-      .limit(50000);
+      .order("id"));
 
     const entrantStats = new Map<string, { entrants: number; welcomeSent: number }>();
     for (const row of (entrantRows ?? []) as any[]) {
@@ -83,11 +84,11 @@ export const listEmailWorkflows = createServerFn({ method: "POST" })
     }
 
     // Interest sign-ups per event (people who opted in on the event website).
-    const { data: interestRows } = await (supabaseAdmin as any)
+    const interestRows = await allRows<any>(() => (supabaseAdmin as any)
       .from("event_interest_signups")
       .select("event_id, unsubscribed_at")
       .in("event_id", safeEventIds)
-      .limit(50000);
+      .order("id"));
     const interestStats = new Map<string, { total: number; active: number }>();
     for (const row of (interestRows ?? []) as any[]) {
       const s = interestStats.get(row.event_id) ?? { total: 0, active: 0 };
@@ -96,11 +97,11 @@ export const listEmailWorkflows = createServerFn({ method: "POST" })
       interestStats.set(row.event_id, s);
     }
 
-    const { data: sentRows } = await (supabaseAdmin as any)
+    const sentRows = await allRows<any>(() => (supabaseAdmin as any)
       .from("email_sends")
       .select("template, sent_at")
       .order("sent_at", { ascending: false })
-      .limit(20000);
+      .order("id"));
 
     const byTemplate = new Map<string, { sent: number; lastSentAt: string | null }>();
     for (const row of (sentRows ?? []) as any[]) {
@@ -437,12 +438,11 @@ export const listEventInterestSignups = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     await assertAdmin(context as any);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: rows, error } = await supabaseAdmin
+    const rows = await allRows(() => supabaseAdmin
       .from("event_interest_signups")
       .select("id, email, name, phone, topic, source, consent_at, unsubscribed_at, everlytic_synced, created_at")
       .eq("event_id", data.eventId)
       .order("created_at", { ascending: false })
-      .limit(10000);
-    if (error) throw new Error(error.message);
-    return { signups: rows ?? [] };
+      .order("id"));
+    return { signups: rows };
   });

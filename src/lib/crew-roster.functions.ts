@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { allRows } from "@/lib/all-rows";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
@@ -12,7 +13,6 @@ export const getCrewRosterSummary = createServerFn({ method: "POST" })
     const { data: event } = await context.supabase.from("events").select("id").eq("id", data.eventId).maybeSingle();
     if (!event) throw new Error("Event not found");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: rows, error } = await supabaseAdmin.from("event_entrants").select("id, bib_number, registration_ref, category, batch").eq("event_id", data.eventId);
-    if (error) throw new Error("Could not load roster");
-    return { rows: rows ?? [], count: rows?.length ?? 0 };
+    const rows = await allRows(() => supabaseAdmin.from("event_entrants").select("id, bib_number, registration_ref, category, batch").eq("event_id", data.eventId).order("id")).catch(() => { throw new Error("Could not load roster"); });
+    return { rows, count: rows.length };
   });

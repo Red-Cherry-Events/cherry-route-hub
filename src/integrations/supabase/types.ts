@@ -4976,6 +4976,10 @@ export type Database = {
           full_name: string
         }[]
       }
+      live_tracking_recent_points: {
+        Args: { _event_id: string; _since: string; _window_seconds: number }
+        Returns: Json
+      }
       live_tracking_sos_flags: {
         Args: { _event_id: string }
         Returns: {

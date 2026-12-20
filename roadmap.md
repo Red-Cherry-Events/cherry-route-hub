@@ -183,3 +183,13 @@
 - [x] Connect branded welcome and send-time calendar workflow, editor and preview
 - [x] Add GravDuro chat/sign-in theme without changing PE PLETT
 - [x] Verify tests, build signal, migration and browser flows; no campaign rows
+
+# App-wide dropped-data check (20 Dec)
+- [x] Fix the blank Traffic bar graph on phones and add a failure message to Analytics
+- [x] Stop the 90-day analytics reports timing out
+- [x] Repair rider chat and chat reports loading (broken name lookup)
+- [x] Make every list, count, email audience and export read past the 1,000-row cap
+- [x] Fix the notification check that errors on iPhone browsers
+- [x] Test signed in on phone and desktop, run the test suite, publish
+- [ ] WhatsApp "Everyone" broadcast shows a reach count but sends to nobody: waiting on Shaun's decision
+- [ ] Live map fix confirmed against 17 Oct data (15 riders instead of 11), not yet seen with riders live

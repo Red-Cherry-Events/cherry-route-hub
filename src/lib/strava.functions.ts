@@ -1,4 +1,5 @@
 import { privatePeerStats } from "@/lib/security-rules";
+import { allRows } from "@/lib/all-rows";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -85,11 +86,11 @@ export const getStravaPanel = createServerFn({ method: "POST" })
       ? await supabaseAdmin.from("strava_connections").select("user_id").eq("user_id", riderUser).maybeSingle()
       : { data: null };
 
-    const { data: efforts } = await supabaseAdmin
+    const efforts = await allRows(() => supabaseAdmin
       .from("strava_segment_efforts")
       .select("segment_id, segment_name, distance_m, average_grade, elapsed_s, user_id, category")
       .eq("event_id", data.eventId)
-      .limit(10000);
+      .order("id"));
 
     // Best effort per user per segment.
     const bySeg = new Map<number, { name: string; d: number | null; g: number | null; users: Map<string, { s: number; cat: string | null }> }>();
