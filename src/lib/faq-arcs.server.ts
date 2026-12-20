@@ -49,11 +49,12 @@ async function collectArcs(admin: SupabaseClient<any, any, any>, sinceDays: numb
     .from("admin_qa_messages")
     .select("id, thread_id, body, is_admin_msg, is_bot, created_at")
     .gte("created_at", since)
-    .order("created_at", { ascending: true })
-    .limit(2000);
+    // Newest first: responses are capped at 1,000 rows, so a busy window must drop the oldest, not the latest.
+    .order("created_at", { ascending: false })
+    .limit(1000);
   if (error) throw new Error(error.message);
 
-  const rows = (messages ?? []) as Msg[];
+  const rows = ((messages ?? []) as Msg[]).reverse();
   if (!rows.length) return [];
 
   const threadIds = Array.from(new Set(rows.map((m) => m.thread_id)));

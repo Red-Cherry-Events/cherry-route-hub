@@ -45,23 +45,48 @@ function BotLogPage() {
   const logQ = useQuery({
     queryKey: ["admin-bot-log"],
     queryFn: async (): Promise<Pair[]> => {
-      const [{ data: msgs }, { data: threads }] = await Promise.all([
-        supabase
-          .from("admin_qa_messages")
-          .select("id, thread_id, body, is_bot, is_admin_msg, created_at")
-          .order("created_at", { ascending: true })
-          .limit(2000),
-        supabase
-          .from("admin_qa_threads")
-          .select(
-            "id, channel, wa_name, wa_phone, event_id, event:events(name), rider:profiles!admin_qa_threads_rider_user_id_fkey(full_name, email)",
-          ),
+      // The data API returns at most 1,000 rows per request, so read newest-first
+      // in pages; an oldest-first single read silently drops the latest questions.
+      const PAGE = 1000;
+      const MAX_MESSAGES = 10000;
+      const loadMessages = async (): Promise<Msg[]> => {
+        const out: Msg[] = [];
+        while (out.length < MAX_MESSAGES) {
+          const { data, error } = await supabase
+            .from("admin_qa_messages")
+            .select("id, thread_id, body, is_bot, is_admin_msg, created_at")
+            .order("created_at", { ascending: false })
+            .order("id", { ascending: false })
+            .range(out.length, out.length + PAGE - 1);
+          if (error) throw new Error(error.message);
+          const page = (data ?? []) as Msg[];
+          out.push(...page);
+          if (page.length === 0) break;
+        }
+        return out.reverse();
+      };
+      const loadThreads = async (): Promise<any[]> => {
+        const out: any[] = [];
+        for (;;) {
+          const { data, error } = await supabase
+            .from("admin_qa_threads")
+            .select(
+              "id, channel, wa_name, wa_phone, event_id, event:events(name), rider:profiles!admin_qa_threads_rider_user_id_fkey(full_name, email)",
+            )
+            .order("id", { ascending: true })
+            .range(out.length, out.length + PAGE - 1);
+          if (error) throw new Error(error.message);
+          const page = data ?? [];
+          out.push(...page);
+          if (page.length === 0) break;
+        }
+        return out;
+      };
+      const [msgs, threads] = await Promise.all([loadMessages(), loadThreads()]);
 
-      ]);
-
-      const meta = new Map<string, any>((threads ?? []).map((t: any) => [t.id, t]));
+      const meta = new Map<string, any>(threads.map((t: any) => [t.id, t]));
       const byThread = new Map<string, Msg[]>();
-      for (const m of (msgs ?? []) as Msg[]) {
+      for (const m of msgs) {
         const list = byThread.get(m.thread_id) ?? [];
         list.push(m);
         byThread.set(m.thread_id, list);
@@ -187,6 +212,10 @@ function BotLogPage() {
 
       {logQ.isLoading ? (
         <p className="text-sm text-ink-soft">Loading…</p>
+      ) : logQ.isError ? (
+        <p className="rounded-2xl bg-card p-8 text-center text-sm text-cherry ring-1 ring-border">
+          The questions could not be loaded. Refresh to try again.
+        </p>
       ) : rows.length === 0 ? (
         <p className="rounded-2xl bg-card p-8 text-center text-sm text-ink-soft ring-1 ring-border">
           No bot conversations yet.
