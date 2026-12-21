@@ -283,8 +283,9 @@ export function AssistantWidget() {
             dismissNudge();
             setOpen(true);
           }}
-          className="fixed right-16 z-40 max-w-[62vw] animate-fade-in rounded-2xl rounded-br-sm bg-cherry px-3 py-2 text-left text-xs font-semibold text-white shadow-lg ring-1 ring-black/10 md:right-20"
-          style={{ bottom: "calc(env(safe-area-inset-bottom) + 92px)" }}
+          // Sits above the launcher, clear of the sign-in bar that shares its row on phones.
+          className="fixed right-3 z-40 max-w-[62vw] animate-fade-in rounded-2xl rounded-br-sm bg-cherry px-3 py-2 text-left text-xs font-semibold text-white shadow-lg ring-1 ring-black/10 md:right-6"
+          style={{ bottom: "calc(env(safe-area-inset-bottom) + 140px)" }}
         >
           Hi 👋 Ask me anything — routes, schedules, your entry
         </button>

@@ -39,8 +39,11 @@ export function nativePlatform(): "ios" | "android" | "web" {
 }
 
 let initialised = false;
+/** In-app navigation supplied by the router, so opened links don't reload the app. */
+let navigateInApp: ((href: string) => void) | null = null;
 
-export async function initNative(): Promise<void> {
+export async function initNative(options: { navigate?: (href: string) => void } = {}): Promise<void> {
+  if (options.navigate) navigateInApp = options.navigate;
   if (initialised || !isNativeApp()) return;
   initialised = true;
   try { document.documentElement.classList.add("native-app"); } catch { /* ignore */ }
@@ -256,18 +259,25 @@ async function setupBackButton() {
   });
 }
 
-/** A Rider Hub link tapped elsewhere (WhatsApp, email) opens the app; show that page. */
+/**
+ * A Rider Hub link tapped elsewhere (WhatsApp, email, Safari's "Open" banner)
+ * opens the app; take the rider to that page. Capacitor holds the link until
+ * this listener exists, so it also works when the tap launches the app cold.
+ */
 async function setupLinkOpens() {
   const { App } = await import("@capacitor/app");
+  const { resolveOpenedLink } = await import("./app-links");
   await App.addListener("appUrlOpen", ({ url }) => {
-    try {
-      const u = new URL(url);
-      if (!/(^|\.)redcherryevents\.co\.za$/.test(u.hostname)) return;
-      const path = u.pathname + u.search + u.hash;
-      if (path !== window.location.pathname + window.location.search + window.location.hash) window.location.assign(path);
-    } catch {
-      /* not a web link */
-    }
+    const target = resolveOpenedLink(url);
+    if (!target) return;
+    void logDiagnostic("link_open", { path: target.path.split("?")[0].slice(0, 120) });
+    // Tracked email link to one of our own pages: report the click, then go there.
+    if (target.trackUrl) void fetch(target.trackUrl, { redirect: "manual", keepalive: true }).catch(() => {});
+    const here = window.location.pathname + window.location.search + window.location.hash;
+    if (target.path === here) return;
+    // Server paths (a tracked link to another site) need a real page load.
+    if (target.path.startsWith("/api/") || !navigateInApp) window.location.assign(target.path);
+    else navigateInApp(target.path);
   });
 }
 

@@ -118,7 +118,7 @@ export function IceKnockoutBoard({ eventId }: { eventId: string }) {
       <p className="text-sm font-bold text-ink">{still.length} still in · {out.length} knocked out</p>
       <p className="-mt-2 text-[11px] text-ink-soft">{ICE_ROUND_NOTE[cls]}</p>
       {q.isLoading ? <p className="text-sm text-ink-soft">Loading…</p> : null}
-      <ul className="grid gap-1.5 sm:grid-cols-2">
+      <ul className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
         {still.map((r) => (
           <li key={r.id} className="flex items-center justify-between rounded-xl bg-card px-3 py-2.5 ring-1 ring-border">
             <span className="text-sm font-bold text-ink">{r.bib_number ? `#${r.bib_number} ` : ""}{r.full_name}</span>
@@ -129,7 +129,7 @@ export function IceKnockoutBoard({ eventId }: { eventId: string }) {
       {out.length ? (
         <>
           <p className="pt-1 text-[11px] font-bold uppercase tracking-widest text-ink-soft">Finishing order</p>
-          <ul className="grid gap-1.5 sm:grid-cols-2">
+          <ul className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
             {out.map((r) => (
               <li key={r.id} className="flex items-center justify-between rounded-xl bg-secondary/50 px-3 py-2 opacity-60">
                 <span className="text-sm text-ink line-through decoration-ink-soft/50">{r.full_name}</span>

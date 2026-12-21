@@ -1,11 +1,13 @@
 import { ogImageMeta, appOgImageUrl, OG_SITE } from "@/lib/og";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { PageHeader, TypeBadge } from "@/components/ui-bits";
-import { formatDate, formatTime } from "@/lib/mock-data";
+import { formatDate } from "@/lib/mock-data";
+import { daysAway } from "@/lib/days-away";
 import { useAdminStore } from "@/lib/store";
 import { useHydratedStore } from "@/lib/use-hydrated-store";
-import { MapPin, ChevronRight, Bike, Motorbike } from "lucide-react";
-import { getEventSport, getEventSportLabel } from "@/lib/event-sport";
+import { MapPin, ChevronRight } from "lucide-react";
+import { getEventSport } from "@/lib/event-sport";
+import { getEventTypeIcon } from "@/lib/event-type-icon";
 import { brandHeader } from "@/lib/event-brand";
 import { EventLogo } from "@/components/event-logo";
 import { SlscKcaPill, isSabrinaLoveEvent } from "@/components/slsc-kca-card";
@@ -65,7 +67,9 @@ function Events() {
           );
         })}
       </div>
-      <ul className="grid gap-3 px-5 py-5 lg:grid-cols-2 lg:gap-4">
+      {/* grid-cols-1 gives the column a 0 minimum, so a long venue name truncates
+          inside its card instead of stretching every card past the screen edge. */}
+      <ul className="grid grid-cols-1 gap-3 px-5 py-5 lg:grid-cols-2 lg:gap-4">
         {!hydrated && events.length === 0 ? (
           <>
             {[0, 1, 2].map((i) => (
@@ -79,63 +83,73 @@ function Events() {
           </li>
         ) : null}
         {events.map((e) => {
-
-          const sport = getEventSport(e.discipline, e.name);
-          const SportIcon = sport === "moto" ? Motorbike : Bike;
-          const sportLabel = getEventSportLabel(sport);
+          // Same per-type icon as the Track list (a run is not a bicycle).
+          const { Icon: SportIcon, label: sportLabel } = getEventTypeIcon(e.discipline, e.name);
+          const brand = brandHeader(e.heroColor);
+          // "Upcoming" is true of every card here, so only the statuses that tell
+          // a rider something (entries open, live now, closed) get a badge.
+          const showStatus = e.status !== "upcoming";
           return (
-          <li key={e.id}>
-            <Link
-              to="/my-events/$eventId"
-              params={{ eventId: e.id }}
-              className="block overflow-hidden rounded-2xl bg-card ring-1 ring-border active:scale-[0.99] transition-transform"
-            >
-              <div style={brandHeader(e.heroColor).style} className={`relative overflow-hidden ${brandHeader(e.heroColor).className} px-4 py-4 text-white`}>
-                {e.coverUrl ? (
-                  <>
-                    <img src={e.coverUrl} alt="" className="absolute inset-0 h-full w-full object-cover opacity-40" />
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent" />
-                  </>
-                ) : null}
-                <div className="relative flex items-center justify-between">
-                  <TypeBadge type={e.status} />
-                  <span className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-widest opacity-85">
+            <li key={e.id} className="min-w-0">
+              <Link
+                to="/my-events/$eventId"
+                params={{ eventId: e.id }}
+                className="block overflow-hidden rounded-2xl bg-card ring-1 ring-border transition-transform active:scale-[0.99]"
+              >
+                <div style={brand.style} className={`relative overflow-hidden ${brand.className} px-4 py-4 text-white`}>
+                  {e.coverUrl ? (
+                    <>
+                      <img src={e.coverUrl} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover opacity-40" />
+                      <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent" />
+                    </>
+                  ) : null}
+                  <div className="relative flex items-center gap-2">
                     <span
-                      className="flex h-6 w-6 items-center justify-center rounded-full bg-white/20 ring-1 ring-white/30"
+                      className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-white/20 ring-1 ring-white/30"
                       title={sportLabel}
                       aria-label={sportLabel}
                     >
-                      <SportIcon className="h-3.5 w-3.5" aria-hidden="true" />
+                      <SportIcon className="h-3.5 w-3.5" />
                     </span>
-                    {e.discipline}
-                  </span>
-                </div>
-                <div className="relative mt-3 flex items-center justify-between gap-3">
-                  <p className="min-w-0 font-display text-lg font-bold leading-tight">{e.name}</p>
-                  <EventLogo src={e.logoUrl} name={e.name} size="md" onBrand />
-                </div>
-              </div>
-              <div className="flex items-center justify-between px-4 py-3">
-                <div className="min-w-0">
-                  <p className="text-sm font-semibold text-ink">
-                    {e.datesTbc ? "Dates to be confirmed" : `${formatDate(e.date)} · ${formatTime(e.date)}`}
-                  </p>
-                  <p className="mt-0.5 flex items-center gap-1 truncate text-xs text-muted-foreground">
-                    <MapPin className="h-3.5 w-3.5" /> {e.location} · {e.distanceKm}km
-                  </p>
-                  {isSabrinaLoveEvent(e.name) ? <SlscKcaPill /> : null}
-                </div>
-                <div className="flex items-center gap-2">
-                  {e.entered ? (
-                    <span className="rounded-full bg-emerald-100 px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-emerald-900">
-                      Entered
+                    <span className="min-w-0 flex-1 truncate text-[11px] font-semibold uppercase tracking-widest opacity-90">
+                      {e.discipline}
                     </span>
-                  ) : null}
-                  <ChevronRight className="h-5 w-5 text-muted-foreground" />
+                    {showStatus ? <TypeBadge type={e.status} /> : null}
+                  </div>
+                  <div className="relative mt-3 flex items-center justify-between gap-3">
+                    <p className="min-w-0 font-display text-lg font-bold leading-tight [overflow-wrap:anywhere]">{e.name}</p>
+                    <EventLogo src={e.logoUrl} name={e.name} size="md" onBrand />
+                  </div>
                 </div>
-              </div>
-            </Link>
-          </li>
+                <div className="flex items-center justify-between gap-3 px-4 py-3">
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold text-ink">
+                      {e.datesTbc ? (
+                        "Dates to be confirmed"
+                      ) : (
+                        <>
+                          {formatDate(e.date)} · <span className="text-cherry">{daysAway(e.date)}</span>
+                        </>
+                      )}
+                    </p>
+                    <p className="mt-0.5 flex min-w-0 items-center gap-1 text-xs text-muted-foreground">
+                      <MapPin className="h-3.5 w-3.5 shrink-0" />
+                      <span className="truncate">{e.location}</span>
+                      {e.distanceKm ? <span className="shrink-0">· {e.distanceKm}km</span> : null}
+                    </p>
+                    {isSabrinaLoveEvent(e.name) ? <SlscKcaPill /> : null}
+                  </div>
+                  <div className="flex shrink-0 items-center gap-2">
+                    {e.entered ? (
+                      <span className="rounded-full bg-emerald-100 px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-emerald-900">
+                        Entered
+                      </span>
+                    ) : null}
+                    <ChevronRight className="h-5 w-5 text-muted-foreground" />
+                  </div>
+                </div>
+              </Link>
+            </li>
           );
         })}
       </ul>

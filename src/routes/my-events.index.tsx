@@ -13,6 +13,7 @@ import { getEventSport } from "@/lib/event-sport";
 import { brandHeader } from "@/lib/event-brand";
 import { EventLogo } from "@/components/event-logo";
 import { SyncMyEntryButton } from "@/components/sync-my-entry";
+import { SignInRow } from "@/components/sign-in-row";
 
 export const Route = createFileRoute("/my-events/")({
   head: () => ({
@@ -43,30 +44,11 @@ function MyEventsIndex() {
 function SignedOutState() {
   return (
     <div>
-      <PageHeader title="Events Hub" subtitle="Sign in to see your events" />
-      <div className="mx-5 mt-4 rounded-2xl bg-card p-6 text-center ring-1 ring-border">
-        <LogIn className="mx-auto h-8 w-8 text-cherry" />
-        <p className="mt-3 font-display text-lg font-bold text-ink">Sign in to continue</p>
-        <p className="mt-1 text-sm text-ink-soft">
-          Your entered events, race info, packing lists and chat live behind sign-in so we can match
-          you to your Entry Ninja entries.
-        </p>
-        <Link
-          to="/auth"
-          search={{ next: "/my-events" }}
-          className="mt-4 inline-flex items-center justify-center gap-2 rounded-xl cherry-gradient px-5 py-2.5 text-sm font-bold text-white"
-        >
-          Sign in <ChevronRight className="h-4 w-4" />
-        </Link>
-        <p className="mt-4 text-xs text-ink-soft">
-          Not entered yet? You can still{" "}
-          <Link to="/events" className="font-semibold text-cherry">
-            browse every Red Cherry event
-          </Link>{" "}
-          — schedules, venues and route details are open to everyone.
-        </p>
+      <PageHeader title="Events" subtitle="Schedules, venues and routes are open to everyone" />
+      <div className="px-5 pt-4">
+        <SignInRow next="/my-events" />
       </div>
-      <UpcomingBySport heading="Events coming up" />
+      <UpcomingBySport heading={null} limit={50} />
       <div className="pb-6" />
     </div>
   );
@@ -113,8 +95,8 @@ function SignedInState() {
   return (
     <div>
       <PageHeader
-        title="YOUR NEXT EVENT"
-        subtitle={`${upcoming.length} upcoming event${upcoming.length === 1 ? "" : "s"} on your entries`}
+        title="Your events"
+        subtitle={`${upcoming.length} upcoming event${upcoming.length === 1 ? "" : "s"} entered`}
       />
       {upcoming.length === 0 ? (
         <div className="mx-5 mt-4 rounded-2xl border border-dashed border-border p-8 text-center">
@@ -126,7 +108,7 @@ function SignedInState() {
           <SyncMyEntryButton className="mt-4" />
         </div>
       ) : (
-        <ul className="grid gap-3 px-5 py-4 lg:grid-cols-2">
+        <ul className="grid grid-cols-1 gap-3 px-5 py-4 lg:grid-cols-2">
           {upcoming.map((r) => (
             <EventRow key={r.event_entrant_id} r={r} />
           ))}
@@ -189,7 +171,7 @@ function SignedInState() {
 
 function EventRow({ r }: { r: any }) {
   return (
-    <li>
+    <li className="min-w-0">
       <Link
         to="/my-events/$eventId"
         params={{ eventId: r.event_id }}
@@ -210,7 +192,7 @@ function EventRow({ r }: { r: any }) {
             <EventLogo src={r.event.logo_url} name={r.event.name} size="md" onBrand />
           </div>
         </div>
-        <div className="flex items-center justify-between px-4 py-3">
+        <div className="flex items-center justify-between gap-3 px-4 py-3">
           <div className="min-w-0">
             {r.entrant_name ? <p className="text-sm font-semibold text-ink">{r.entrant_name}</p> : null}
             <p className="text-sm font-semibold text-ink">
@@ -222,8 +204,8 @@ function EventRow({ r }: { r: any }) {
                 minute: "2-digit",
               })}
             </p>
-            <p className="mt-0.5 flex items-center gap-1 truncate text-xs text-muted-foreground">
-              <MapPin className="h-3.5 w-3.5" /> {r.event.location}
+            <p className="mt-0.5 flex min-w-0 items-center gap-1 text-xs text-muted-foreground">
+              <MapPin className="h-3.5 w-3.5 shrink-0" /> <span className="truncate">{r.event.location}</span>
             </p>
             <div className="mt-1 flex flex-wrap gap-1 text-[10px] font-semibold">
               {r.category ? (
@@ -237,7 +219,7 @@ function EventRow({ r }: { r: any }) {
               ) : null}
             </div>
           </div>
-          <ChevronRight className="h-5 w-5 text-muted-foreground" />
+          <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" />
         </div>
       </Link>
     </li>
@@ -328,7 +310,7 @@ function LinkEntrantForm({ onLinked, embedded }: { onLinked: () => void; embedde
 
   return (
     <div>
-      <PageHeader title="Events Hub" subtitle="Link your entry to see your events" />
+      <PageHeader title="Events" subtitle="Link your entry to see your events" />
       {form}
       <UpcomingBySport heading="Events coming up" />
       <div className="pb-6" />

@@ -10,6 +10,9 @@ const AASA = {
       {
         appIDs: [APP_ID],
         components: [
+          // Tracked email links: the app opens them itself and goes to the page
+          // they point at (see resolveOpenedLink in src/lib/app-links.ts).
+          { "/": "/api/public/e/c/*" },
           ...["/api/*", "/.lovable/*", "/embed*", "/ice-overlay/*", "/ice-control/*", "/ice-switch/*", "/reset-password*", "/auth/callback*", "/~oauth*"].map((p) => ({ "/": p, exclude: true })),
           { "/": "*" },
         ],

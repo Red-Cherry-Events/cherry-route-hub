@@ -126,3 +126,28 @@ To test against the Lovable preview instead of the live site: `RIDER_HUB_URL=htt
 - `@capacitor-community/background-geolocation` officially lists Capacitor 7. It builds fine with Capacitor 8 on Android (verified). Test iOS on a real device before release.
 - **Offline:** the app needs signal the first time it opens. On Android the site's service worker and offline packs work as they do on the web. On iOS, service workers in an app's web view only work with *App-Bound Domains*, which is off for now because it would block the sign-in redirects. Enable it (`WKAppBoundDomains` in Info.plist + `limitsNavigationsToAppBoundDomains: true`) once the sign-in domains are confirmed, then test offline packs on an iPhone.
 - **Lock files:** `bun.lock` / `package-lock.json` need refreshing for the new packages (`npm install` / `bun install`) before merging.
+
+## Links that open the app (Universal Links / App Links)
+
+A Rider Hub link tapped in WhatsApp, Mail, Messages or a browser opens the installed app on that same page. People without the app get the website as before.
+
+| Piece | Where | Needs a store build? |
+| --- | --- | --- |
+| iPhone: the site says which app may open its links | `src/routes/[.]well-known/apple-app-site-association.ts` | No |
+| iPhone: the app claims the two domains | `ios/App/App/App.entitlements` (`applinks:riderhub…`, `applinks:riderapp…`) | **Yes** |
+| Android: the app claims the two domains | `android/app/src/main/AndroidManifest.xml` (`autoVerify` intent filter) | **Yes** |
+| Android: the site confirms the app's signing certificate | `src/routes/[.]well-known/assetlinks[.]json.ts` | No, but it needs the fingerprint below |
+| The app goes to the page that was tapped (no reload) | `setupLinkOpens` in `src/lib/native.ts`, rules in `src/lib/app-links.ts` | No |
+| Safari's "Open" banner lands on the same page | `apple-itunes-app` tag with `app-argument` in `src/routes/__root.tsx` | No |
+
+Setup that is still needed:
+
+1. **iPhone.** Run the Native apps workflow for iOS. Automatic signing adds the Associated Domains capability to the App ID. If the archive step fails on provisioning, tick *Associated Domains* for `za.co.redcherryevents.riderhub` under Certificates, Identifiers & Profiles and run it again. Then release the build through App Store Connect.
+2. **Android.** Play Console → Test and release → App integrity → App signing → copy the **SHA-256 certificate fingerprint** of the *App signing key certificate* into `SHA256_CERT_FINGERPRINTS` in `assetlinks[.]json.ts`, publish the site, then ship a build with the new manifest. Check with `adb shell pm get-app-links za.co.redcherryevents.riderhub` (should say `verified`).
+
+Things to know:
+
+- iPhones fetch the site file through Apple's servers when the app is installed or updated, so a change to it can take a day to reach phones.
+- A link typed into Safari's address bar, or tapped on a page of the same site, stays in Safari by design. The "Open" banner at the top of the page covers that case.
+- Tracked email links (`/api/public/e/c/<id>?u=…`) open the app too: the app reports the click and goes to the page inside `u`.
+- Sign-in callbacks, password resets, embeds and the rest of `/api/` are excluded on iPhone so those flows stay in the browser that started them.

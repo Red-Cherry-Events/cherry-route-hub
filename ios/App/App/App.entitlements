@@ -4,5 +4,14 @@
 <dict>
 	<key>aps-environment</key>
 	<string>development</string>
+	<!-- Universal Links: a Rider Hub link tapped in WhatsApp, Mail or Safari opens
+	     the app at that page. The site side is /.well-known/apple-app-site-association. -->
+	<key>com.apple.developer.associated-domains</key>
+	<array>
+		<string>applinks:riderhub.redcherryevents.co.za</string>
+		<string>applinks:riderapp.redcherryevents.co.za</string>
+		<string>webcredentials:riderhub.redcherryevents.co.za</string>
+		<string>webcredentials:riderapp.redcherryevents.co.za</string>
+	</array>
 </dict>
 </plist>

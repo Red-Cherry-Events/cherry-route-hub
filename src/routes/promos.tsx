@@ -5,7 +5,6 @@ import { SponsorScroller } from "@/components/sponsor-scroller";
 import { useAdminStore } from "@/lib/store";
 import { useHydratedStore } from "@/lib/use-hydrated-store";
 import { PromoCodeCard } from "@/components/promo-code-card";
-import { PromoCarousel } from "@/components/promo-carousel";
 import { useShuffledPromos } from "@/lib/use-shuffled-promos";
 import { isPromoLive, toEventPromo, type EventPromo } from "@/lib/event-promos";
 
@@ -37,16 +36,11 @@ function Promos() {
   return (
     <div>
       <PageHeader title="Supplier Promos" subtitle="Perks from our sponsors" />
-      <div className="px-5 py-5">
-        <PromoCarousel promos={promos} />
-      </div>
-      <p className="px-5 pb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-        All offers
-      </p>
-      <ul className="space-y-3 px-5 pb-5">
+      {/* The full list is the page; a carousel of the same offers above it only repeated them. */}
+      <ul className="grid grid-cols-1 gap-3 px-5 py-5">
 
         {promos.map((promo: EventPromo) => (
-          <li key={promo.id}>
+          <li key={promo.id} className="min-w-0">
             <PromoCodeCard promo={promo} />
           </li>
         ))}

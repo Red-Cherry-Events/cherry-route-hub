@@ -125,7 +125,7 @@ export function SlscKcaCard({
         </div>
       )}
 
-      <div className="mt-5 grid gap-2 sm:grid-cols-2">
+      <div className="mt-5 grid grid-cols-1 gap-2 sm:grid-cols-2">
         {entryUrl ? (
           <a
             href={entryUrl}
