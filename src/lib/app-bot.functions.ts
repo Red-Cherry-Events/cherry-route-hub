@@ -4,6 +4,7 @@ import { z } from "zod";
 import { BOT_MISS_REPLY } from "@/lib/bot-handoff";
 import { FOLLOWUP_PROMPT_RULE, splitFollowUps } from "@/lib/bot-followups";
 import { CONFIDENTIALITY_RULES, CONFIDENTIALITY_RULES_STAFF } from "@/lib/knowledge-redact";
+import { getSeries } from "@/lib/event-series";
 
 
 const BOT_MISS_SENTINEL = "NEEDS_ADMIN";
@@ -22,6 +23,15 @@ const AskInput = z.object({
     .default([]),
   sessionId: z.string().trim().max(100).optional(),
   eventId: z.string().uuid().optional(),
+  // Series website chat (e.g. weekend-warrior.co.za). `eventId` wins when both are sent.
+  seriesSlug: z
+    .string()
+    .trim()
+    .max(60)
+    .refine((v) => getSeries(v) !== null, "Unknown series")
+    .optional(),
+  focusEventId: z.string().uuid().optional(),
+  scope: z.enum(["series", "all"]).default("series"),
 });
 
 /**
@@ -63,13 +73,30 @@ export const askAppBot = createServerFn({ method: "POST" })
       isStaff = (roles?.length ?? 0) > 0;
     }
 
-    const { text: contextText, focusEventIds } = await buildGlobalBotContext(supabaseAdmin as any, {
+    const { text: contextText, focusEventIds, series } = await buildGlobalBotContext(supabaseAdmin as any, {
       question: data.question,
       userId,
       isAdmin,
       isStaff,
       eventId: data.eventId ?? null,
+      seriesSlug: data.seriesSlug ?? null,
+      focusEventId: data.focusEventId ?? null,
+      scope: data.scope,
     });
+
+    const exampleNames = series?.eventShortNames.length
+      ? series.eventShortNames.map((n) => `'${n}'`).join(" and ")
+      : "the event names";
+    const seriesRules =
+      series && series.scope === "series"
+        ? `- This chat is on the ${series.name} website. Assume every question is about ${series.shortName} (the ${series.shortName.toUpperCase()} EVENTS block). Do not mention, list or recommend any other Red Cherry event unless the visitor names one or asks what else Red Cherry runs.
+- 'When is the next event?', 'what's on?' and similar mean the next ${series.shortName} event.
+- If the visitor has not said which ${series.shortName} event they mean and the answer differs between them (times, venue, parking, routes, prices, camping), either answer briefly for each event, or ask which one — and make the follow-up suggestions the event names, e.g. ${exampleNames}. If a focus event was picked, just answer for it.
+- If the visitor asks about another Red Cherry event by name, or asks what else Red Cherry runs, answer helpfully from the context with its link, then offer to help with ${series.shortName} again.
+- Rider Hub app questions are fine to answer.
+- For anything unrelated to Red Cherry Events, say kindly that you're the ${series.shortName} assistant and steer back.
+${series.pickedEventName ? `- The visitor picked ${series.pickedEventName}; answer for that event unless they clearly name another.\n` : ""}`
+        : "";
 
 
     const systemPrompt = `You are the Red Cherry Events assistant inside the Rider Hub app. You help riders, spectators and crew with (a) how to use the app and (b) questions about any Red Cherry event, current or future.
@@ -77,7 +104,7 @@ export const askAppBot = createServerFn({ method: "POST" })
 Be friendly, concise and specific — 2 to 5 sentences, or a short bulleted list. Markdown is supported.
 
 Rules:
-${data.eventId ? "- This chat is opened for one specific event (the first EVENT DETAIL block). Assume every question is about that event unless the person clearly names another.\n" : ""}- "How do I…" questions about the app are answered from HOW THE APP WORKS.
+${seriesRules}${data.eventId ? "- This chat is opened for one specific event (the first EVENT DETAIL block). Assume every question is about that event unless the person clearly names another.\n" : ""}- "How do I…" questions about the app are answered from HOW THE APP WORKS.
 - Personal questions ("what tent am I in?", "what's my race number?", "do I owe anything?") must be answered from THIS PERSON'S OWN RECORDS. ${
       userId
         ? "That block is the truth for anything personal — never send them elsewhere when the answer is there."

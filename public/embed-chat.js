@@ -9,6 +9,8 @@
  *       position: "right",   // "left" or "right"
  *       color: "#E11D48",    // launcher background
  *       event: "<event uuid>", // optional: scope the chat to one event
+ *       series: "weekend-warrior", // optional: scope the chat to an event series (ignored when event is set)
+ *       focus: "<event uuid>",  // optional, with series: preselect one event of the series on its own page
  *       theme: "pep",        // optional: event colours inside the chat
  *       label: "Ask PE PLETT", // optional: text beside the icon on desktop
  *       bottom: 20,          // optional: px from the bottom
@@ -28,6 +30,11 @@
   const bottom = Number.isFinite(Number(cfg.bottom)) && cfg.bottom !== undefined ? Number(cfg.bottom) : 20;
   const zTop = Number.isFinite(Number(cfg.zIndex)) && cfg.zIndex !== undefined ? Number(cfg.zIndex) : 1000000;
   const OPEN_KEY = "rca-open";
+  // Launcher names for known series; unknown slugs keep the generic label.
+  const SERIES_NAMES = { "weekend-warrior": "Weekend Warrior" };
+  const hasEvent = typeof cfg.event === "string" && !!cfg.event;
+  const series = !hasEvent && typeof cfg.series === "string" ? cfg.series.trim() : "";
+  const seriesName = series && Object.prototype.hasOwnProperty.call(SERIES_NAMES, series) ? SERIES_NAMES[series] : "";
 
   if (document.getElementById("red-cherry-assistant-root")) return;
 
@@ -36,6 +43,10 @@
   function frameUrl() {
     const params = [];
     if (typeof cfg.event === "string" && cfg.event) params.push("event=" + encodeURIComponent(cfg.event));
+    if (series) {
+      params.push("series=" + encodeURIComponent(series));
+      if (typeof cfg.focus === "string" && cfg.focus) params.push("focus=" + encodeURIComponent(cfg.focus));
+    }
     if (typeof cfg.theme === "string" && cfg.theme) params.push("theme=" + encodeURIComponent(cfg.theme));
     return origin + "/embed/chat" + (params.length ? "?" + params.join("&") : "");
   }
@@ -94,7 +105,7 @@
   const launcher = document.createElement("button");
   launcher.id = "red-cherry-assistant-launcher";
   launcher.type = "button";
-  const openLabel = label ? label : "Open Red Cherry assistant";
+  const openLabel = label ? label : seriesName ? "Open " + seriesName + " assistant" : "Open Red Cherry assistant";
   launcher.style.cssText = [
     "position: fixed",
     "z-index: " + (zTop - 1),

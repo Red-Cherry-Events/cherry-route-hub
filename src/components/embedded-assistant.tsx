@@ -27,6 +27,7 @@ import { AiConsentNotice, AiReplyNote, useAiConsent } from "@/lib/ai-consent";
 import { getSessionId } from "@/lib/analytics";
 import { supabase } from "@/integrations/supabase/client";
 import { Link } from "@tanstack/react-router";
+import { getSeries, seriesEventDates, seriesEventShortName } from "@/lib/event-series";
 
 const WA_NUMBER = "27818180179";
 export function eventWaLink(eventName?: string) {
@@ -58,7 +59,18 @@ const STARTERS = [
 const GREETING =
   "Hi 👋 I'm the Red Cherry assistant. Ask me anything about using the app, or about any of our events — schedules, routes, venues, kit lists, your entry, your tent.";
 
-type ChatMsg = { role: "user" | "assistant"; content: string; followUps?: string[]; needsSignIn?: boolean };
+const OTHER_EVENT_STARTERS = ["What other events do you run?", "When is GravDuro?", "Tell me about PE PLETT"];
+const OTHER_EVENTS_REPLY = "Sure, ask me about any Red Cherry event.";
+
+export type AssistantSeries = {
+  slug: string;
+  name: string;
+  shortName: string;
+  events: { id: string; name: string; event_date?: string | null; location?: string | null; slug?: string | null; days?: unknown }[];
+};
+type ChatScope = "series" | "all";
+
+type ChatMsg = { role: "user" | "assistant"; content: string; followUps?: string[]; needsSignIn?: boolean; local?: boolean };
 type ReportDraft = { open: boolean; category: (typeof categories)[number]["value"]; message: string; name: string; email: string };
 const EMPTY_REPORT: ReportDraft = { open: false, category: "issue", message: "", name: "", email: "" };
 type SavedChat = {
@@ -68,6 +80,8 @@ type SavedChat = {
   report: ReportDraft;
   pendingAiQ: string | null;
   resumeQuestion: string | null;
+  focusEventId?: string | null;
+  scope?: ChatScope;
 };
 const SAVE_TTL_MS = 24 * 60 * 60 * 1000;
 
@@ -118,12 +132,31 @@ export function EmbeddedAssistant({
   event,
   embedded = false,
   theme,
-}: { event?: { id: string; name: string }; embedded?: boolean; theme?: AssistantTheme } = {}) {
+  series: seriesProp,
+  focus,
+}: {
+  event?: { id: string; name: string } | undefined;
+  embedded?: boolean;
+  theme?: AssistantTheme | undefined;
+  /** Website chat for an event series: the visitor chooses which event they mean. Ignored with `event`. */
+  series?: AssistantSeries | undefined;
+  /** Series event to preselect (the page the chat sits on). */
+  focus?: string | undefined;
+} = {}) {
+  const series = event ? undefined : seriesProp;
+  const seriesDef = series ? getSeries(series.slug) : null;
+  const seriesChoices = (series?.events ?? []).map((e) => ({
+    id: e.id,
+    name: e.name,
+    short: seriesDef ? seriesEventShortName(seriesDef, e.name) : e.name,
+    dates: seriesEventDates(e),
+  }));
+  const pageFocus = focus && seriesChoices.some((c) => c.id === focus) ? focus : null;
   const ask = useServerFn(askAppBot);
   const toTeam = useServerFn(sendAppQuestionToTeam);
   const claim = useServerFn(claimEmbedHandoff);
   const ai = useAiConsent();
-  const storageKey = `rca-chat:${event?.id ?? "global"}`;
+  const storageKey = series ? `rca-chat:series:${series.slug}` : `rca-chat:${event?.id ?? "global"}`;
   const pep = theme === "pep";
   const gravduro = theme === "gravduro";
 
@@ -136,6 +169,10 @@ export function EmbeddedAssistant({
   const [escalated, setEscalated] = useState(false);
   const [hydrated, setHydrated] = useState(false);
   const [handoff, setHandoff] = useState<Handoff | null>(null);
+  // Series chat: the event the visitor picked, or "all" once they ask about other events.
+  const [focusEventId, setFocusEventId] = useState<string | null>(null);
+  const [scope, setScope] = useState<ChatScope>("series");
+  const focusedChoice = scope === "series" ? seriesChoices.find((c) => c.id === focusEventId) : undefined;
 
   const listRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
@@ -151,9 +188,16 @@ export function EmbeddedAssistant({
       setPendingAiQ(saved.pendingAiQ ?? null);
       setResumeQuestion(saved.resumeQuestion ?? null);
     }
+    if (series) {
+      // A saved choice wins; otherwise start on the event of the page the chat sits on.
+      const savedScope: ChatScope = saved?.scope === "all" ? "all" : "series";
+      setScope(savedScope);
+      setFocusEventId(saved ? (savedScope === "all" ? null : (saved.focusEventId ?? null)) : pageFocus);
+    }
     setHandoff(readHandoff());
     setHydrated(true);
-  }, [storageKey]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [storageKey, pageFocus]);
 
   useEffect(() => {
     if (!hydrated) return;
@@ -161,13 +205,22 @@ export function EmbeddedAssistant({
       const empty = !messages.length && !input && !report.open && !report.message && !pendingAiQ && !resumeQuestion;
       if (empty) localStorage.removeItem(storageKey);
       else {
-        const v: SavedChat = { savedAt: Date.now(), messages: messages.slice(-30), input, report, pendingAiQ, resumeQuestion };
+        const v: SavedChat = {
+          savedAt: Date.now(),
+          messages: messages.slice(-30),
+          input,
+          report,
+          pendingAiQ,
+          resumeQuestion,
+          ...(series ? { focusEventId, scope } : {}),
+        };
         localStorage.setItem(storageKey, JSON.stringify(v));
       }
     } catch {
       /* storage blocked: the chat still works for this page */
     }
-  }, [hydrated, storageKey, messages, input, report, pendingAiQ, resumeQuestion]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hydrated, storageKey, messages, input, report, pendingAiQ, resumeQuestion, focusEventId, scope]);
 
   function startOver() {
     try {
@@ -181,7 +234,32 @@ export function EmbeddedAssistant({
     setPendingAiQ(null);
     setResumeQuestion(null);
     setEscalated(false);
+    setFocusEventId(pageFocus);
+    setScope("series");
   }
+
+  function chooseEvent(id: string) {
+    setScope("series");
+    setFocusEventId(id);
+  }
+
+  /** "Other Red Cherry events": widen this conversation, answered here with no AI call. */
+  function chooseOtherEvents(announce: boolean) {
+    const already = scope === "all";
+    setScope("all");
+    setFocusEventId(null);
+    if (announce && !already)
+      setMessages((m) => [...m, { role: "assistant", content: OTHER_EVENTS_REPLY, followUps: OTHER_EVENT_STARTERS, local: true }]);
+  }
+
+  // Team hand-offs and logs from a series chat always belong to a series event.
+  const seriesEventId = series ? (focusedChoice?.id ?? seriesChoices[0]?.id) : undefined;
+  const scopeData = event
+    ? { eventId: event.id }
+    : series
+    ? { seriesSlug: series.slug, scope, ...(focusedChoice ? { focusEventId: focusedChoice.id } : {}) }
+    : {};
+  const waName = event ? event.name : series ? (focusedChoice?.name ?? series.shortName) : undefined;
 
   const [signedInEmail, setSignedInEmail] = useState<string | null>(null);
   useEffect(() => {
@@ -281,7 +359,7 @@ export function EmbeddedAssistant({
     setInput("");
     let content = "Thanks, your question has gone to the Red Cherry team. Sign in so we can reply to you, or WhatsApp us for a quicker answer.";
     try {
-      await toTeam({ data: { question: q, ...(event ? { eventId: event.id } : {}) } });
+      await toTeam({ data: { question: q, ...(event ? { eventId: event.id } : seriesEventId ? { eventId: seriesEventId } : {}) } });
     } catch (e) {
       console.error("send to team failed", e);
       content = "Sorry, that didn't send. Please try again in a moment.";
@@ -306,7 +384,7 @@ export function EmbeddedAssistant({
     setInput("");
     setThinking(true);
     try {
-      const res = await ask({ data: { question: q, history, sessionId: getSessionId(), ...(event ? { eventId: event.id } : {}) } });
+      const res = await ask({ data: { question: q, history, sessionId: getSessionId(), ...scopeData } });
       setMessages((m) => [
         ...m,
         { role: "assistant", content: res.answer, followUps: res.followUps ?? [], needsSignIn: res.needsSignIn === true },
@@ -357,9 +435,12 @@ export function EmbeddedAssistant({
     }
   }
 
-  const title = gravduro ? "Ask GravDuro" : pep ? "Ask PE PLETT" : event ? `Ask about ${event.name}` : "Ask Red Cherry";
-  const subtitle = gravduro ? "Stages, times, entries, the Kop" : pep ? "Times, routes, packing, your entry" : event ? "Times, parking, routes, your entry" : <>App help &amp; event questions</>;
-  const greeting = gravduro
+  const shorts = seriesChoices.map((c) => c.short);
+  const title = series ? `Ask ${series.shortName}` : gravduro ? "Ask GravDuro" : pep ? "Ask PE PLETT" : event ? `Ask about ${event.name}` : "Ask Red Cherry";
+  const subtitle = series ? `${shorts.length ? `${shorts.join(" & ")} · ` : ""}times, routes, entries` : gravduro ? "Stages, times, entries, the Kop" : pep ? "Times, routes, packing, your entry" : event ? "Times, parking, routes, your entry" : <>App help &amp; event questions</>;
+  const greeting = series
+    ? `Hi 👋 I'm the ${series.name} assistant. ${seriesChoices.length ? "Which event are you asking about?" : "Ask me about times, routes or entries."}`
+    : gravduro
     ? "Hi 👋 I'm the GravDuro assistant. Ask me about the route, the timed stages, race-day times or your own entry."
     : event
     ? `Hi 👋 I'm the ${pep ? "M&G Investments PE PLETT" : event.name} assistant. Ask me about times, routes, packing or your own entry.`
@@ -400,9 +481,37 @@ export function EmbeddedAssistant({
       <div ref={listRef} className="min-w-0 flex-1 space-y-3 overflow-y-auto overflow-x-hidden p-4">
         <div className="max-w-[85%] rounded-2xl bg-secondary px-3 py-2 text-sm text-ink">{greeting}</div>
 
-        {messages.length === 0 ? (
+        {series && messages.length === 0 && seriesChoices.length ? (
+          <div className="flex flex-wrap gap-2 pt-1" role="group" aria-label="Which event are you asking about?">
+            {seriesChoices.map((c) => (
+              <button
+                key={c.id}
+                type="button"
+                aria-pressed={focusedChoice?.id === c.id}
+                onClick={() => chooseEvent(c.id)}
+                className={
+                  focusedChoice?.id === c.id
+                    ? "max-w-full truncate rounded-full bg-cherry px-3 py-1.5 text-xs font-bold text-white ring-1 ring-cherry"
+                    : "max-w-full truncate rounded-full bg-background px-3 py-1.5 text-xs font-bold text-ink ring-1 ring-border hover:text-cherry"
+                }
+              >
+                {c.short}
+                {c.dates ? ` · ${c.dates}` : ""}
+              </button>
+            ))}
+            <button
+              type="button"
+              onClick={() => chooseOtherEvents(true)}
+              className="max-w-full truncate rounded-full bg-background px-3 py-1.5 text-xs font-bold text-ink ring-1 ring-border hover:text-cherry"
+            >
+              Other Red Cherry events
+            </button>
+          </div>
+        ) : null}
+
+        {messages.length === 0 && (!series || focusedChoice) ? (
           <div className="flex flex-wrap gap-2 pt-1">
-            {(event ? EVENT_STARTERS : STARTERS).map((s) => (
+            {(event || series ? EVENT_STARTERS : STARTERS).map((s) => (
               <button
                 key={s}
                 type="button"
@@ -478,7 +587,7 @@ export function EmbeddedAssistant({
                     <LogIn className="h-3.5 w-3.5" /> Sign in to see your answer
                   </button>
                 ) : null}
-<AiReplyNote />
+{m.local ? null : <AiReplyNote />}
               </div>
             )}
           </div>
@@ -505,8 +614,8 @@ export function EmbeddedAssistant({
             })()
           : null}
 
-        {event && escalated && !thinking ? (
-          <a href={eventWaLink(event.name)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 rounded-full bg-primary px-4 py-2.5 text-sm font-bold text-primary-foreground">
+        {waName && escalated && !thinking ? (
+          <a href={eventWaLink(waName)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 rounded-full bg-primary px-4 py-2.5 text-sm font-bold text-primary-foreground">
             <MessageCircle className="h-4 w-4" /> Chat to us on WhatsApp
           </a>
         ) : null}
@@ -553,6 +662,38 @@ export function EmbeddedAssistant({
             if (q) void sendToTeam(q);
           }}
         />
+        {series && messages.length > 0 && seriesChoices.length ? (
+          <div className="mb-2 flex min-w-0 flex-wrap items-center gap-1.5" role="group" aria-label="Asking about">
+            <span className="text-[11px] font-semibold text-ink-soft">Asking about:</span>
+            {seriesChoices.map((c) => (
+              <button
+                key={c.id}
+                type="button"
+                aria-pressed={focusedChoice?.id === c.id}
+                onClick={() => chooseEvent(c.id)}
+                className={
+                  focusedChoice?.id === c.id
+                    ? "rounded-full bg-cherry px-2.5 py-1 text-[11px] font-bold text-white"
+                    : "rounded-full bg-secondary px-2.5 py-1 text-[11px] font-semibold text-ink-soft hover:text-cherry"
+                }
+              >
+                {c.short}
+              </button>
+            ))}
+            <button
+              type="button"
+              aria-pressed={scope === "all"}
+              onClick={() => chooseOtherEvents(false)}
+              className={
+                scope === "all"
+                  ? "rounded-full bg-cherry px-2.5 py-1 text-[11px] font-bold text-white"
+                  : "rounded-full bg-secondary px-2.5 py-1 text-[11px] font-semibold text-ink-soft hover:text-cherry"
+              }
+            >
+              Other events
+            </button>
+          </div>
+        ) : null}
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -593,13 +734,13 @@ export function EmbeddedAssistant({
               Start over
             </button>
           ) : null}
-          {escalated && !event ? (
+          {escalated && !waName ? (
             <div className="shrink-0">
               <WhatsappButton context="the Rider Hub app" size="sm" />
             </div>
           ) : null}
-          {event ? (
-            <a href={eventWaLink(event.name)} target="_blank" rel="noopener noreferrer" className="shrink-0 text-[11px] font-semibold text-ink-soft underline underline-offset-2 hover:text-cherry">
+          {waName ? (
+            <a href={eventWaLink(waName)} target="_blank" rel="noopener noreferrer" className="shrink-0 text-[11px] font-semibold text-ink-soft underline underline-offset-2 hover:text-cherry">
               Still stuck? WhatsApp us
             </a>
           ) : null}

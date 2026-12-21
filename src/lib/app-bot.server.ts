@@ -6,22 +6,9 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { APP_HELP_TEXT } from "@/lib/app-help";
 import { venueMapLinks } from "@/lib/map-embed";
 import { cleanEventDays } from "@/lib/event-days";
+import { getSeries, isPublicBotEvent, looseEventScore, pickSeriesFocus, seriesEventShortName } from "@/lib/event-series";
 
 type AnyClient = SupabaseClient<any, any, any>;
-
-const STOP_WORDS = new Set([
-  "the", "and", "for", "with", "what", "when", "where", "how", "does", "did", "are", "was",
-  "you", "your", "our", "this", "that", "from", "into", "have", "has", "can", "will", "about",
-  "event", "events", "red", "cherry", "ride", "rider", "there", "please", "tell", "need",
-]);
-
-function tokens(s: string): string[] {
-  return s
-    .toLowerCase()
-    .replace(/[^a-z0-9\s]/g, " ")
-    .split(/\s+/)
-    .filter((w) => w.length > 2 && !STOP_WORDS.has(w));
-}
 
 function fmtDate(d: string | null | undefined) {
   if (!d) return "";
@@ -152,11 +139,26 @@ function detailEvent(e: any, info: any | null, merch: any[]): string {
   return lines.join("\n");
 }
 
-export type GlobalBotContext = { text: string; focusEventIds: string[] };
+export type GlobalBotContext = {
+  text: string;
+  focusEventIds: string[];
+  /** Series website chat only: the series name and the event the visitor picked. */
+  series?: { name: string; shortName: string; scope: "series" | "all"; pickedEventName: string | null; eventShortNames: string[] };
+};
 
 export async function buildGlobalBotContext(
   admin: AnyClient,
-  opts: { question: string; userId: string | null; isAdmin?: boolean; isStaff?: boolean; eventId?: string | null },
+  opts: {
+    question: string;
+    userId: string | null;
+    isAdmin?: boolean;
+    isStaff?: boolean;
+    eventId?: string | null;
+    /** Series website chat (e.g. weekend-warrior). Ignored when eventId is set. */
+    seriesSlug?: string | null;
+    focusEventId?: string | null;
+    scope?: "series" | "all";
+  },
 ): Promise<GlobalBotContext> {
   const { data: events } = await admin
     .from("events")
@@ -167,7 +169,7 @@ export async function buildGlobalBotContext(
     .order("event_date", { ascending: true })
     .limit(60);
 
-  const all = events ?? [];
+  const everyEvent = events ?? [];
 
   // Which events does this person already belong to?
   const myEventIds = new Set<string>();
@@ -193,25 +195,44 @@ export async function buildGlobalBotContext(
     }
   }
 
-  // Score events against the question so the one being asked about gets full detail.
-  const qt = tokens(opts.question);
-  const scored = all.map((e: any) => {
-    const hay = tokens(`${e.name ?? ""} ${e.location ?? ""} ${e.slug ?? ""}`);
-    let score = 0;
-    for (const t of qt) if (hay.some((h) => h.includes(t) || t.includes(h))) score += 2;
-    if (myEventIds.has(e.id)) score += 1;
-    return { event: e, score };
-  });
+  // Private rentals and private bookings are never shown to the public: only
+  // staff, or someone entered in that event, gets them in any part of the context.
+  const seesEverything = opts.isAdmin === true || opts.isStaff === true;
+  const all = everyEvent.filter((e: any) => seesEverything || myEventIds.has(e.id) || isPublicBotEvent(e));
 
-  let focus = scored.filter((s) => s.score > 0).sort((a, b) => b.score - a.score).slice(0, 3);
-  // Event-scoped chat (/ask/$eventId): that event always comes first.
   const pinned = opts.eventId ? all.find((e: any) => e.id === opts.eventId) : null;
-  if (pinned) focus = [{ event: pinned, score: 99 }];
-  if (!focus.length) {
-    // No named event — default to the next upcoming one so "when does it start" works.
-    const now = Date.now();
-    const next = all.find((e: any) => new Date(e.event_date).getTime() >= now) ?? all[0];
-    if (next) focus = [{ event: next, score: 0 }];
+  const series = opts.eventId ? null : getSeries(opts.seriesSlug);
+  const scope: "series" | "all" = opts.scope === "all" ? "all" : "series";
+  const seriesPick = series
+    ? pickSeriesFocus<any>({
+        series,
+        events: all,
+        question: opts.question,
+        focusEventId: scope === "series" ? (opts.focusEventId ?? null) : null,
+        myEventIds,
+      })
+    : null;
+
+  let focus: { event: any; score: number }[];
+  if (series && seriesPick && scope === "series") {
+    // Series website: stay inside the series. Another event only joins when the
+    // visitor names it, and there is no "next Red Cherry event" default.
+    focus = [...seriesPick.focus, ...seriesPick.named].map((event) => ({ event, score: 1 }));
+  } else {
+    // Score events against the question so the one being asked about gets full detail.
+    const scored = all.map((e: any) => ({
+      event: e,
+      score: looseEventScore(opts.question, e) + (myEventIds.has(e.id) ? 1 : 0),
+    }));
+    focus = scored.filter((s) => s.score > 0).sort((a, b) => b.score - a.score).slice(0, 3);
+    // Event-scoped chat (/ask/$eventId): that event always comes first.
+    if (pinned) focus = [{ event: pinned, score: 99 }];
+    if (!focus.length) {
+      // No named event — default to the next upcoming one so "when does it start" works.
+      const now = Date.now();
+      const next = all.find((e: any) => new Date(e.event_date).getTime() >= now) ?? all[0];
+      if (next) focus = [{ event: next, score: 0 }];
+    }
   }
   const focusIds = focus.map((f) => f.event.id as string);
 
@@ -300,6 +321,20 @@ export async function buildGlobalBotContext(
     }
   }
 
+  let eventListBlocks: string[];
+  if (series && seriesPick && scope === "series") {
+    eventListBlocks = [
+      `${series.shortName.toUpperCase()} EVENTS (this chat's home — answer about these):`,
+      seriesPick.home.map(summariseEvent).join("\n") || "(none listed right now)",
+      "OTHER RED CHERRY EVENTS (only discuss if the visitor names one or asks what else Red Cherry runs):",
+      seriesPick.others.map(summariseEvent).join("\n"),
+    ];
+  } else {
+    // Series chat switched to "all events": the usual list, home series first.
+    const listed = seriesPick ? [...seriesPick.home, ...seriesPick.others] : all;
+    eventListBlocks = ["ALL CURRENT AND UPCOMING EVENTS:", listed.map(summariseEvent).join("\n")];
+  }
+
   const text = [
     "HOW THE APP WORKS (use this for any 'how do I…' question about the app):",
     APP_HELP_TEXT,
@@ -310,8 +345,7 @@ export async function buildGlobalBotContext(
     promoPerformanceText,
     riderText ? "THIS PERSON'S OWN RECORDS (authoritative, personal to them):" : "",
     riderText,
-    "ALL CURRENT AND UPCOMING EVENTS:",
-    all.map(summariseEvent).join("\n"),
+    ...eventListBlocks,
     "EVENT DETAIL:",
     detailBlocks.join("\n\n"),
     websiteBlocks.join("\n\n"),
@@ -319,7 +353,20 @@ export async function buildGlobalBotContext(
     .filter(Boolean)
     .join("\n\n---\n\n");
 
-  return { text, focusEventIds: focusIds };
+  if (!series || !seriesPick) return { text, focusEventIds: focusIds };
+  const picked =
+    scope === "series" && opts.focusEventId ? seriesPick.home.find((e: any) => e.id === opts.focusEventId) : null;
+  return {
+    text,
+    focusEventIds: focusIds,
+    series: {
+      name: series.name,
+      shortName: series.shortName,
+      scope,
+      pickedEventName: picked ? String(picked.name) : null,
+      eventShortNames: seriesPick.home.map((e: any) => seriesEventShortName(series, String(e.name ?? ""))),
+    },
+  };
 }
 
 /** Resolve the caller when a Supabase bearer token is present; null when signed out. */
