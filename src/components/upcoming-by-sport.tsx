@@ -6,26 +6,8 @@ import { formatDate, type Event } from "@/lib/mock-data";
 import { EventLogo } from "@/components/event-logo";
 import { getEventSport } from "@/lib/event-sport";
 import { useAdminStore } from "@/lib/store";
+import { daysAway } from "@/lib/days-away";
 import { useHydratedStore } from "@/lib/use-hydrated-store";
-
-function daysAway(iso: string): string {
-  const target = new Date(iso);
-  if (Number.isNaN(target.getTime())) return "";
-  const now = new Date();
-  // Calendar-day difference, not 24h blocks.
-  const days = Math.round(
-    (new Date(target.getFullYear(), target.getMonth(), target.getDate()).getTime() -
-      new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()) /
-      86_400_000,
-  );
-  if (days < 0) return "Underway";
-  if (days === 0) return "Today";
-  if (days === 1) return "Tomorrow";
-  if (days < 31) return `In ${days} days`;
-  const months = Math.round(days / 30);
-  return `In ${months} month${months > 1 ? "s" : ""}`;
-}
-
 
 /**
  * Stacked "events coming up" list grouped by sport. Every card links straight
@@ -134,7 +116,7 @@ function SportGroup({
                     </span>
                   )}
                   <div className="min-w-0">
-                    <p className="truncate font-display text-[15px] font-bold text-ink">{e.name}</p>
+                    <p className="line-clamp-2 font-display text-[15px] font-bold leading-snug text-ink">{e.name}</p>
                     <p className="mt-0.5 truncate text-xs text-muted-foreground">
                       {e.datesTbc ? "Dates to be confirmed" : formatDate(e.date)} · {e.location}
                     </p>

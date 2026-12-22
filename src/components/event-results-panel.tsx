@@ -54,7 +54,7 @@ export function EventResultsPanel({ eventId }: { eventId: string }) {
     {results?.results_url ? <Button asChild variant="outline" className="w-full"><a href={results.results_url} target="_blank" rel="noopener noreferrer">Official timing results<ExternalLink /></a></Button> : null}
     {resultsQ.isLoading ? <p className="text-sm text-ink-soft">Loading results…</p> : resultsQ.isError ? <p role="alert" className="text-sm text-destructive">Results could not load. Please try refresh.</p> : !results?.results_published || !sets.length ? <p className="py-4 text-sm text-ink-soft">Results have not been published yet.</p> : <>
       {results.feed_error ? <p className="text-xs text-ink-soft">The timing service is unavailable. Showing the last saved results.</p> : null}
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <label className="space-y-1 text-xs text-ink-soft">Day and course<select aria-label="Day and course" value={setId ?? ''} onChange={event => { setSelectedSet(event.target.value); setCategory('__all'); }} className="block w-full min-w-0 rounded-md border border-border bg-card p-2 text-sm text-ink">{sets.map(set => <option key={set.id} value={set.id}>{set.label}</option>)}</select></label>
         <label className="space-y-1 text-xs text-ink-soft">Category<select aria-label="Results category" value={category} onChange={event => setCategory(event.target.value)} className="block w-full rounded-md border border-border bg-card p-2 text-sm text-ink"><option value="__all">All categories</option>{categories.map(value => <option key={value}>{value}</option>)}</select></label>
       </div>

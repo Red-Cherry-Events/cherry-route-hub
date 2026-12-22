@@ -27,7 +27,6 @@ export function Footer() {
           </a>
           <WhatsappButton />
         </div>
-        <p className="text-[10px] text-ink-soft/70">{SUPPORT_EMAIL}</p>
 
       </div>
     </footer>

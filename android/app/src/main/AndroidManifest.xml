@@ -23,6 +23,18 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+
+            <!-- App Links: a Rider Hub link tapped in WhatsApp, Gmail or Chrome opens the
+                 app at that page. Android verifies this against
+                 https://<host>/.well-known/assetlinks.json (src/routes/[.]well-known/). -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" />
+                <data android:host="riderhub.redcherryevents.co.za" />
+                <data android:host="riderapp.redcherryevents.co.za" />
+            </intent-filter>
         </activity>
 
         <provider

@@ -50,7 +50,7 @@ export function PodiumSection({ eventId }: { eventId: string }) {
         {groupStandings(data.standings).map(([group, cats]) => (
           <div key={group}>
             <p className="text-[11px] font-bold uppercase tracking-wide text-cherry">{group}</p>
-            <div className="mt-1 grid gap-2 sm:grid-cols-2">
+            <div className="mt-1 grid grid-cols-1 gap-2 sm:grid-cols-2">
               {cats.map((c) => (
                 <div key={c.key} className="rounded-xl bg-background p-2.5 ring-1 ring-border">
                   <p className="text-sm font-bold text-ink">{c.title}</p>

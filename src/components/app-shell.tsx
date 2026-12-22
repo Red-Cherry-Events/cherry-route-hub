@@ -60,7 +60,11 @@ export function AppShell({ children }: { children: ReactNode }) {
     match: (p: string) => boolean;
     onSelect?: () => void;
   }[] = inCrewArea ? crewTabs : riderTabs;
-  const showSignInCta = !loading && !user && !dismissed && !inCrewArea;
+  // One sign-in prompt per screen: these pages already carry their own inline
+  // prompt (see sign-in-row.tsx and the event page), so the floating bar stays away.
+  const hasInlineSignIn =
+    pathname === "/" || pathname.startsWith("/my-events") || pathname === "/profile" || pathname === "/rewards";
+  const showSignInCta = !loading && !user && !dismissed && !inCrewArea && !hasInlineSignIn;
 
   const nextPath = pathname === "/auth" ? "/" : pathname;
 
@@ -177,8 +181,8 @@ export function AppShell({ children }: { children: ReactNode }) {
               <LogIn className="h-4 w-4" />
             </span>
             <div className="min-w-0 flex-1 leading-tight">
-              <p className="text-[13px] font-bold">Sign in for your events</p>
-              <p className="text-[11px] opacity-75">Race packs, routes, chat &amp; more</p>
+              <p className="truncate text-[13px] font-bold">Entered an event?</p>
+              <p className="truncate text-[11px] opacity-75">Sign in for your race pack</p>
             </div>
             <Link
               to="/auth"

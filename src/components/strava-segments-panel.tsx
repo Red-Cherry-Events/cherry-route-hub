@@ -115,7 +115,7 @@ export function StravaSegmentsPanel({ eventId, entrantId }: { eventId: string; e
           Segments appear here once riders who’ve connected Strava upload their rides from the event.
         </p>
       ) : (
-        <ul className="mt-3 grid gap-2 sm:grid-cols-2">
+        <ul className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
           {d.segments.map((s) => (
             <li key={s.segment_id} className="rounded-2xl bg-card p-3 ring-1 ring-border">
               <div className="flex items-start gap-2">

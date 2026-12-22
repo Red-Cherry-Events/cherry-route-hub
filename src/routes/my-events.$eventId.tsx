@@ -333,7 +333,8 @@ function MyEventDetailInner({ event }: { event: NonNullable<ReturnType<typeof Ro
       >
         <Link
           to={user ? "/my-events" : "/events"}
-          className="native-hero-back absolute left-4 top-10 grid h-9 w-9 place-items-center rounded-full bg-white/15"
+          aria-label="Back to events"
+          className="native-hero-back absolute left-4 top-3 grid h-9 w-9 place-items-center rounded-full bg-white/15"
         >
           <ArrowLeft className="h-5 w-5" />
         </Link>
@@ -359,12 +360,6 @@ function MyEventDetailInner({ event }: { event: NonNullable<ReturnType<typeof Ro
           <EventLogo src={event.logo_url} name={event.name} size="lg" onBrand />
         </div>
       </div>
-
-      {isSabrinaLoveEvent(event.name) ? (
-        <div className="px-5 pt-4">
-          <SlscKcaCard entryUrl={event.entry_ninja_url} titleSponsorLogoUrl={event.title_sponsor_logo_url} />
-        </div>
-      ) : null}
 
       <nav ref={tabNavRef} className="native-safe-top sticky top-0 z-10 flex gap-1 overflow-x-auto border-b border-border bg-card/95 px-2 py-2 backdrop-blur">
         {(
@@ -438,6 +433,9 @@ function MyEventDetailInner({ event }: { event: NonNullable<ReturnType<typeof Ro
                 <p className="mt-1 text-sm text-ink-soft">Create a free account to watch the live stream, see who is in and who is out, and open the rider map.</p>
                 <Link to="/auth" search={{ next: `/my-events/${event.slug ?? event.id}`, watch: "ice" } as never} className="mt-4 inline-flex rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground">Sign in or create account</Link>
               </section>
+            ) : null}
+            {isSabrinaLoveEvent(event.name) ? (
+              <SlscKcaCard entryUrl={event.entry_ninja_url} titleSponsorLogoUrl={event.title_sponsor_logo_url} />
             ) : null}
             <InfoPanel eventId={event.id} description={event.description} distanceKm={event.distance_km} event={event} isLive={event.status === "live"} eventName={event.name} onTabChange={(t) => selectTab(t, "quick_link")} hasFreshNews={hasFreshNews} hasNightly={hasNightly} signedIn={Boolean(user)} />
             <section data-section="assistant">
@@ -736,7 +734,7 @@ function EventNewsPanel({ posts }: { posts: FeedPost[] }) {
   );
 }
 
-const DESCRIPTION_PREVIEW_LENGTH = 50;
+const DESCRIPTION_PREVIEW_LENGTH = 220;
 
 
 function fileNameFromUrl(url: string, fallback: string) {
@@ -1111,7 +1109,7 @@ function InfoPanel({
           </div>
         </section>
       ) : (
-        <LiveTrackingTestGate eventId={eventId} eventName={eventName} />
+        <LiveTrackingTestGate eventId={eventId} eventName={eventName} soon={daysToEvent !== null && daysToEvent <= 7 && daysToEvent >= -1 && !event.dates_tbc} />
       )}
 
 
@@ -1160,7 +1158,7 @@ function InfoPanel({
               }}
               className="mt-2 text-xs font-semibold text-cherry"
             >
-              {aboutExpanded ? "Show less" : "Learn more"}
+              {aboutExpanded ? "Show less" : "Read more"}
             </button>
           ) : null}
         </section>
@@ -1307,13 +1305,6 @@ function InfoPanel({
         })()}
       </section>
 
-
-      <section data-section="contact_team" className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-card p-3 ring-1 ring-border">
-        <p className="min-w-0 flex-1 text-xs text-ink-soft">
-          Can&apos;t find what you need? Message the Red Cherry team directly.
-        </p>
-        <WhatsappButton size="sm" context={eventName} />
-      </section>
 
       <div data-section="socials"><FollowSection links={(event.social_links as SocialLinks | null) ?? undefined} /></div>
 
@@ -2149,6 +2140,25 @@ function AskAdminPanel({
     .join(" ")
     .trim();
 
+  // Guests on the Info tab get one short card with both ways to reach us,
+  // instead of an empty chat window with two sign-in buttons.
+  if (!userId && compact) {
+    return (
+      <div className="rounded-2xl bg-card p-4 ring-1 ring-border">
+        <p className="text-sm text-ink-soft">
+          Sign in to ask the assistant 🍒 about this event. It knows your entry, and a Red Cherry admin
+          steps in when it isn&apos;t sure.
+        </p>
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <SignInLink className="inline-flex items-center justify-center rounded-full cherry-gradient px-4 py-2 text-xs font-bold text-white">
+            Sign in to ask
+          </SignInLink>
+          <WhatsappButton size="sm" context={eventName} />
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className={`flex ${compact ? "max-h-[46vh] min-h-[220px]" : "h-[60vh]"} flex-col rounded-2xl bg-card ring-1 ring-border`}>
       <div className="border-b border-border p-3 text-xs text-ink-soft">
@@ -2354,9 +2364,12 @@ function SignInNudge() {
 }
 
 
-function LiveTrackingTestGate({ eventId, eventName }: { eventId: string; eventName?: string }) {
+function LiveTrackingTestGate({ eventId, eventName, soon }: { eventId: string; eventName?: string; soon: boolean }) {
   const { isAdmin } = useIsAdmin();
   const [testing, setTesting] = useState(false);
+  // Months before an event this notice tells riders nothing they can act on,
+  // so it only appears in race week (admins always keep the test button).
+  if (!soon && !isAdmin && !testing) return null;
 
   if (testing) {
     return (
@@ -2383,7 +2396,7 @@ function LiveTrackingTestGate({ eventId, eventName }: { eventId: string; eventNa
     <div className="space-y-2 rounded-2xl bg-card p-3 ring-1 ring-border">
       <div className="flex items-start gap-2 text-xs text-ink-soft">
         <Siren className="mt-0.5 h-4 w-4 shrink-0 text-cherry" />
-        <p>Live tracking and SOS activate on race day, once this event goes live.</p>
+        <p>Live tracking and SOS switch on here on race day.</p>
       </div>
       {isAdmin ? (
         <button
@@ -2443,7 +2456,7 @@ function EventSectionNav({
   return (
     <section>
       <SectionTitle>Explore this event</SectionTitle>
-      <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
+      <div className="mt-2 grid grid-cols-4 gap-2 sm:grid-cols-5">
         {links.map((l) => {
           const Icon = l.icon;
           return (
@@ -2451,7 +2464,7 @@ function EventSectionNav({
               key={l.tab}
               type="button"
               onClick={() => onSelectTab(l.tab)}
-              className="flex flex-col items-start gap-2 rounded-2xl bg-card p-3 text-left ring-1 ring-border transition hover:bg-secondary"
+              className="flex min-w-0 flex-col items-center gap-1.5 rounded-2xl bg-card px-1 py-3 text-center ring-1 ring-border transition hover:bg-secondary"
             >
               <span className="relative">
                 <span className="grid h-9 w-9 place-items-center rounded-full bg-cherry/10 text-cherry">
@@ -2461,7 +2474,7 @@ function EventSectionNav({
                   <span className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full bg-cherry ring-2 ring-card" />
                 ) : null}
               </span>
-              <span className="text-sm font-bold text-ink">{l.label}</span>
+              <span className="max-w-full px-0.5 text-center text-[11px] font-bold leading-tight text-ink">{l.label}</span>
             </button>
           );
         })}
@@ -2650,23 +2663,30 @@ function SponsorsBlock({ eventName, eventId }: { eventName?: string; eventId?: s
 
 
 
-function EnterEventCta({ entryUrl }: { entryUrl: string | null }) {
+function EnterEventCta({ entryUrl, guest = false }: { entryUrl: string | null; guest?: boolean }) {
   return (
     <section className="rounded-2xl bg-card p-4 ring-1 ring-border">
-      <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-ink-soft">Not entered yet</p>
-      <p className="mt-0.5 font-display text-base font-bold text-ink">Enter this event</p>
+      <p className="font-display text-base font-bold text-ink">Enter this event</p>
       <p className="mt-1 text-xs text-ink-soft">
-        Secure your spot on Entry Ninja — your entry details then appear here automatically.
+        Entries are on Entry Ninja. Your entry, sizes and tent number then show up here.
       </p>
       <a
         href={entryUrl ?? "https://entries.redcherryevents.co.za/"}
         target="_blank"
         rel="noopener noreferrer"
+        data-track-action="enter_event"
         className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl cherry-gradient py-3 text-sm font-bold text-white shadow-md shadow-cherry/25"
       >
         Enter on Entry Ninja <ExternalLink className="h-4 w-4" />
       </a>
-      <SyncMyEntryButton className="mt-2" />
+      {guest ? (
+        <p className="mt-3 text-center text-xs text-ink-soft">
+          Already entered?{" "}
+          <SignInLink className="font-bold text-cherry">Sign in to see your entry</SignInLink>
+        </p>
+      ) : (
+        <SyncMyEntryButton className="mt-2" />
+      )}
     </section>
   );
 }
@@ -2715,31 +2735,7 @@ function YourEntryCard({
 
   if (!signedIn) {
     if (sessionLoading) return <div className="h-32 animate-pulse rounded-2xl bg-secondary" />;
-    return (
-      <div className="space-y-2">
-      <LockedSection locked message="Sign in to see your entry, sizes, merchandise and tent number">
-        <section className="rounded-2xl bg-card p-4 ring-1 ring-border">
-          <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-ink-soft">
-            Your entry
-          </p>
-          <p className="mt-0.5 font-display text-base font-bold text-ink">
-            Everything Red Cherry has on file for you
-          </p>
-          <div className="mt-3 flex flex-wrap gap-1.5 text-[11px] font-semibold">
-            <span className="rounded bg-accent px-2 py-0.5 text-cherry-deep">Category</span>
-            <span className="rounded bg-accent px-2 py-0.5 text-cherry-deep">Batch</span>
-            <span className="rounded bg-ink px-2 py-0.5 text-white">Bib</span>
-          </div>
-          <div className="mt-3 grid grid-cols-2 gap-2">
-            <div className="h-14 rounded-xl bg-secondary" />
-            <div className="h-14 rounded-xl bg-secondary" />
-          </div>
-          <div className="mt-3 h-16 rounded-xl bg-secondary/60" />
-        </section>
-      </LockedSection>
-      <EnterEventCta entryUrl={entryUrl} />
-      </div>
-    );
+    return <EnterEventCta entryUrl={entryUrl} guest />;
   }
 
   if (q.isLoading) {

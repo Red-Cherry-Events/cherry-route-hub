@@ -49,7 +49,7 @@ export function EventInterestSignupCard({ eventId, eventName }: { eventId: strin
       ) : (
         <form onSubmit={submit} className="mt-3 space-y-3">
           <p className="text-xs leading-relaxed text-ink-soft">Entries are not open yet. Join the list and we will email you when the 2027 dates and entries are confirmed.</p>
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <label className="text-xs font-semibold text-ink">
               First name
               <input name="firstName" required maxLength={80} autoComplete="given-name" className="mt-1 h-11 w-full rounded-lg border border-border bg-background px-3 text-sm font-normal outline-none focus:border-cherry" />

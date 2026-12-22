@@ -1,5 +1,6 @@
 import { ogImageMeta, appOgImageUrl, OG_SITE } from "@/lib/og";
 import { createFileRoute } from "@tanstack/react-router";
+import { useState } from "react";
 import { PageHeader, TypeBadge } from "@/components/ui-bits";
 import { relativeTime } from "@/lib/mock-data";
 import { useAdminStore } from "@/lib/store";
@@ -27,6 +28,7 @@ export const Route = createFileRoute("/feed")({
 function Feed() {
   useHydratedStore();
   const feed = useAdminStore((s) => s.feed);
+  const [shown, setShown] = useState(PAGE_SIZE);
   const now = Date.now();
   const sorted = feed
     .filter((p) => new Date(p.postedAt).getTime() <= now)
@@ -42,12 +44,12 @@ function Feed() {
 
   return (
     <div>
-      <PageHeader title="News Feed" subtitle="Race notices, updates & alerts" />
-      <ul className="space-y-3 px-5 py-5">
-        {sorted.map((p) => (
+      <PageHeader title="News" subtitle="Race notices, updates & alerts" />
+      <ul className="grid grid-cols-1 gap-3 px-5 py-5">
+        {sorted.slice(0, shown).map((p) => (
           <li
             key={p.id}
-            className={`relative rounded-2xl p-4 ring-1 ${
+            className={`relative min-w-0 rounded-2xl p-4 ring-1 ${
               p.pinned
                 ? "bg-amber-50 ring-amber-300/60"
                 : "bg-card ring-border"
@@ -74,6 +76,19 @@ function Feed() {
           </li>
         ))}
       </ul>
+      {sorted.length > shown ? (
+        <div className="px-5 pb-5">
+          <button
+            type="button"
+            onClick={() => setShown((n) => n + PAGE_SIZE)}
+            className="w-full rounded-2xl bg-card py-3 text-sm font-semibold text-ink ring-1 ring-border"
+          >
+            Show older news
+          </button>
+        </div>
+      ) : null}
     </div>
   );
 }
+
+const PAGE_SIZE = 10;

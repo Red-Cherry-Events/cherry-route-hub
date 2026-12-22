@@ -34,7 +34,9 @@ import {
 
 import { BrandMark, SectionTitle, TypeBadge } from "@/components/ui-bits";
 import { SlscKcaPill, isSabrinaLoveEvent } from "@/components/slsc-kca-card";
-import { RaceWeekBanner, isRaceWeek } from "@/components/race-week-banner";
+import { RaceWeekBanner, RaceWeekGroup, groupRaceWeekEvents, isRaceWeek } from "@/components/race-week-banner";
+import { daysAway } from "@/lib/days-away";
+import { SignInRow } from "@/components/sign-in-row";
 import { IceHomeFeature, iceHomeFeature } from "@/components/ice-home-feature";
 import { SponsorScroller } from "@/components/sponsor-scroller";
 import { RedCherrySocials } from "@/components/social-links-card";
@@ -55,6 +57,9 @@ import { curatedSponsorsFor, isIceEvent } from "@/lib/event-sponsor-overrides";
 import { clearRiderAppVisit, crewLandingTarget, wantsRiderApp } from "@/lib/crew-landing";
 
 
+
+const PINNED_HOME_DAYS = 45;
+const TAB_DESTINATIONS = new Set(["/", "/events", "/my-events", "/spectate", "/profile"]);
 
 const QUICK_ICONS: Record<QuickLinkIcon, typeof Newspaper> = {
   Newspaper,
@@ -119,9 +124,20 @@ function Home() {
   const allEvents = useAdminStore((s) => s.events).filter((e) => !e.isReviewEvent || !viewerIsAdmin);
   const promos = useAdminStore((s) => s.promos);
   const branding = useAdminStore((s) => s.settings.branding);
-  const quickLinks = useAdminStore((s) => s.settings.quickLinks).filter((q) => q.enabled);
+  // A quick link that only repeats a bottom tab (Events, Track, Profile) is noise.
+  const quickLinks = useAdminStore((s) => s.settings.quickLinks).filter(
+    (q) => q.enabled && !TAB_DESTINATIONS.has(q.to.split("?")[0].replace(/\/$/, "") || "/"),
+  );
   const pinned = feed.filter((p) => p.pinned)[0];
-  const pinnedGeneral = feed.filter((p) => p.pinned && !p.eventId && p.type !== "weather")[0];
+  // The slim home notice is for current news: a post still pinned months later
+  // stays pinned in the News feed but no longer takes a slot on the home screen.
+  const pinnedGeneral = feed.filter(
+    (p) =>
+      p.pinned &&
+      !p.eventId &&
+      p.type !== "weather" &&
+      Date.now() - new Date(p.postedAt).getTime() < PINNED_HOME_DAYS * 86_400_000,
+  )[0];
   const qlCols = Math.min(Math.max(quickLinks.length, 1), 4);
   // Home shows every live admin-managed supplier offer, whatever event it runs on.
   const homePromos = useMemo<EventPromo[]>(
@@ -267,7 +283,7 @@ function Home() {
   // Website news (Red Cherry + PE Plett) shown to everyone on the home screen.
   const latestNews = feed
     .filter((p) => p.type === "news" || Boolean(p.sourceUrl))
-    .slice(0, 4);
+    .slice(0, 3);
 
 
 
@@ -318,12 +334,16 @@ function Home() {
           </div>
         </div>
 
+        {user || branding.titleSponsorLogoUrl || branding.titleSponsorName?.trim() ? (
         <div className="relative mt-7 flex items-end justify-between gap-3">
+          {/* Guests have no name to greet, so the line is left out for them. */}
           <div className="min-w-0">
-            <p className="text-sm opacity-85">{branding.welcomeMessage}</p>
-            <p className="font-display text-xl font-bold">
-              {user ? displayName : "Rider"}
-            </p>
+            {user ? (
+              <>
+                <p className="text-sm opacity-85">{branding.welcomeMessage}</p>
+                <p className="truncate font-display text-xl font-bold">{displayName}</p>
+              </>
+            ) : null}
           </div>
           <TitleSponsorBadge
             name={branding.titleSponsorName}
@@ -331,6 +351,7 @@ function Home() {
             url={branding.titleSponsorUrl}
           />
         </div>
+        ) : null}
 
       </div>
 
@@ -339,15 +360,19 @@ function Home() {
 
       {raceWeekEvents.length > 0 ? (
         <div className="mt-4 space-y-2 px-5">
-          {raceWeekEvents.map((e) => (
-            <RaceWeekBanner
-              key={e.id}
-              eventId={e.id}
-              eventName={e.name}
-              eventDate={e.date}
-              days={e.days}
-            />
-          ))}
+          {groupRaceWeekEvents(raceWeekEvents).map((g) =>
+            g.events.length > 1 ? (
+              <RaceWeekGroup key={g.series} series={g.series} events={g.events} />
+            ) : (
+              <RaceWeekBanner
+                key={g.events[0].id}
+                eventId={g.events[0].id}
+                eventName={g.events[0].name}
+                eventDate={g.events[0].date}
+                days={g.events[0].days}
+              />
+            ),
+          )}
         </div>
       ) : null}
 
@@ -392,7 +417,7 @@ function Home() {
           {/* News is shown once, in the "Latest news" section below. */}
 
           <div className="mt-4 px-5">
-            <SignedOutCTA />
+            <SignInRow next="/my-events" />
           </div>
         </>
       ) : null}
@@ -680,16 +705,19 @@ function EventSpotlight({
 
       {guest ? (
         <div className="grid grid-cols-4 gap-1 border-t border-border px-2 py-2">
-          {[
-            { label: "Schedule", icon: Calendar },
-            { label: "Route", icon: Activity },
-            { label: "Venue", icon: MapPin },
-            { label: "Village", icon: Globe },
-          ].map((q) => (
+          {(
+            [
+              { label: "Info", icon: Calendar, tab: undefined },
+              { label: "Routes", icon: Activity, tab: "routes" },
+              { label: "Village", icon: MapPin, tab: "village" },
+              { label: "Results", icon: Trophy, tab: "results" },
+            ] as const
+          ).map((q) => (
             <Link
               key={q.label}
               to="/my-events/$eventId"
               params={{ eventId }}
+              search={q.tab ? { tab: q.tab } : {}}
               className="flex flex-col items-center gap-1 rounded-xl px-1 py-2 text-[11px] font-semibold text-ink active:bg-secondary"
             >
               <q.icon className="h-4 w-4 text-cherry-deep" />
@@ -801,7 +829,7 @@ function SportSection({
                     </span>
                   )}
                   <div className="min-w-0">
-                    <p className="truncate font-display text-[15px] font-bold text-ink">{e.name}</p>
+                    <p className="line-clamp-2 font-display text-[15px] font-bold leading-snug text-ink">{e.name}</p>
                     <p className="mt-0.5 truncate text-xs text-muted-foreground">
                       {formatDate(e.date)} · {e.location}
                     </p>
@@ -824,26 +852,6 @@ function SportSection({
     </section>
   );
 }
-
-function daysAway(iso: string): string {
-  const target = new Date(iso);
-  if (Number.isNaN(target.getTime())) return "";
-  const now = new Date();
-  // Calendar-day difference, not 24h blocks: an event at 05:00 in two sleeps
-  // must read "In 2 days", never "Tomorrow".
-  const days = Math.round(
-    (new Date(target.getFullYear(), target.getMonth(), target.getDate()).getTime() -
-      new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()) /
-      86_400_000,
-  );
-  if (days < 0) return "Underway";
-  if (days === 0) return "Today";
-  if (days === 1) return "Tomorrow";
-  if (days < 31) return `In ${days} days`;
-  const months = Math.round(days / 30);
-  return `In ${months} month${months > 1 ? "s" : ""}`;
-}
-
 
 function NotificationsSheet({
 
@@ -953,28 +961,6 @@ function NotificationsSheet({
   );
 }
 
-
-function SignedOutCTA() {
-  return (
-    <div className="rounded-3xl bg-card p-6 text-center shadow-sm ring-1 ring-border">
-      <div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-accent text-cherry-deep">
-        <LogIn className="h-7 w-7" />
-      </div>
-      <p className="mt-3 font-display text-xl font-bold text-ink">Sign in to see your events</p>
-      <p className="mt-1.5 text-sm text-ink-soft">
-        Sign in to unlock your race dashboard — event details, packing lists, venue navigation,
-        and the group chat for every event you're entered in.
-      </p>
-      <Link
-        to="/auth"
-        search={{ next: "/my-events" }}
-        className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-xl cherry-gradient px-5 py-3 text-sm font-bold text-white shadow-sm active:scale-[0.98] transition"
-      >
-        Sign in <ChevronRight className="h-4 w-4" />
-      </Link>
-    </div>
-  );
-}
 
 function daysDiff(target: Date, from: Date) {
   const a = new Date(target.getFullYear(), target.getMonth(), target.getDate()).getTime();

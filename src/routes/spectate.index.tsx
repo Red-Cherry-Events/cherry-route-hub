@@ -2,14 +2,15 @@ import { ogImageMeta, appOgImageUrl, OG_SITE } from "@/lib/og";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
-import { Binoculars, CalendarDays, ChevronRight, History, Lock, MapPin } from "lucide-react";
+import { CalendarDays, ChevronRight, History, Lock, MapPin } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { PageHeader } from "@/components/ui-bits";
 import { SlscKcaPill, isSabrinaLoveEvent } from "@/components/slsc-kca-card";
 import { useAdminStore } from "@/lib/store";
 import { useHydratedStore } from "@/lib/use-hydrated-store";
-import { formatDate, formatTime } from "@/lib/mock-data";
+import { formatDate } from "@/lib/mock-data";
+import { daysAway } from "@/lib/days-away";
 import { getEventRiders, ROSTER_WINDOW_DAYS } from "@/lib/results.functions";
 import { useIsAdmin, useSession } from "@/lib/auth";
 import { getEventTypeIcon } from "@/lib/event-type-icon";
@@ -44,6 +45,7 @@ function SpectatePage() {
   useHydratedStore();
   const events = useAdminStore((s) => s.events);
   const { past, upcoming } = useMemo(() => groupSpectateEvents(events), [events]);
+  const [showAllPast, setShowAllPast] = useState(false);
 
   // Preload rider rosters for signed-in riders so race-week lists open instantly.
   const { user } = useSession();
@@ -71,28 +73,14 @@ function SpectatePage() {
     <div>
       <PageHeader title="Track riders" subtitle="Rider lists, bib numbers and results" />
 
-      {past.length > 0 ? (
-        <>
-          <SectionBar
-            title="Just past"
-            note={`${past.length} ${past.length === 1 ? "event" : "events"} this year`}
-            icon={<History className="h-3.5 w-3.5" />}
-          />
-          <ul className="mx-5 grid gap-2 lg:grid-cols-2">
-            {past.map((e) => (
-              <PastRow key={e.id} event={e} />
-            ))}
-          </ul>
-        </>
-      ) : null}
-
+      {/* What is on now and next comes first; finished events sit below it. */}
       <SectionBar
         title="Coming up"
         note={upcoming.length > 0 ? `${upcoming.length} ${upcoming.length === 1 ? "event" : "events"}` : undefined}
         icon={<CalendarDays className="h-3.5 w-3.5" />}
       />
 
-      <ul className="mx-5 grid gap-3 lg:grid-cols-2">
+      <ul className="mx-5 mt-3 grid grid-cols-1 gap-3 lg:grid-cols-2">
         {upcoming.length === 0 ? (
           <li className="rounded-2xl bg-card p-6 text-center text-sm text-ink-soft ring-1 ring-border">
             Nothing is scheduled yet. Check back soon.
@@ -102,17 +90,38 @@ function SpectatePage() {
         )}
       </ul>
 
-      <div className="mx-5 mt-6 flex items-start gap-2 rounded-2xl bg-card p-4 text-xs text-ink-soft ring-1 ring-border">
-        <Binoculars className="mt-0.5 h-4 w-4 shrink-0 text-cherry" />
-        <p>
-          Event pages unlock as race day approaches. Once open, you'll see the venue, schedule, routes, and how to follow along.
-        </p>
-      </div>
+      {past.length > 0 ? (
+        <>
+          <SectionBar
+            title="Results"
+            note={`${past.length} finished this year`}
+            icon={<History className="h-3.5 w-3.5" />}
+          />
+          <ul className="mx-5 mt-3 grid grid-cols-1 gap-2 lg:grid-cols-2">
+            {(showAllPast ? past : past.slice(0, PAST_PREVIEW)).map((e) => (
+              <PastRow key={e.id} event={e} />
+            ))}
+          </ul>
+          {past.length > PAST_PREVIEW ? (
+            <div className="mx-5 mt-2">
+              <button
+                type="button"
+                onClick={() => setShowAllPast((v) => !v)}
+                className="w-full rounded-2xl bg-card py-3 text-sm font-semibold text-ink ring-1 ring-border"
+              >
+                {showAllPast ? "Show fewer" : `Show all ${past.length} finished events`}
+              </button>
+            </div>
+          ) : null}
+        </>
+      ) : null}
 
       <div className="h-6" />
     </div>
   );
 }
+
+const PAST_PREVIEW = 3;
 
 /** Heading bar above each list: title on the left, how many on the right. */
 function SectionBar({
@@ -222,11 +231,11 @@ function SpectatorCard({ event }: { event: Event }) {
       <div className="mt-2 space-y-1 text-xs text-ink-soft">
         <p className="flex items-center gap-1.5">
           <CalendarDays className="h-3.5 w-3.5" />
-          {formatDate(event.date)} · {formatTime(event.date)}
+          {formatDate(event.date)}
         </p>
         {event.location ? (
-          <p className="flex items-center gap-1.5">
-            <MapPin className="h-3.5 w-3.5" />
+          <p className="flex items-start gap-1.5">
+            <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0" />
             {event.location}
           </p>
         ) : null}
@@ -239,7 +248,7 @@ function SpectatorCard({ event }: { event: Event }) {
               {adminPreview ? "Admin preview" : (countdown ?? "Details available")}
             </span>
             <span className="inline-flex items-center gap-1 text-xs font-semibold text-cherry">
-              View details <ChevronRight className="h-3.5 w-3.5" />
+              Riders &amp; results <ChevronRight className="h-3.5 w-3.5" />
             </span>
           </>
         ) : (
@@ -284,7 +293,9 @@ function useCountdown(iso: string): string | null {
   const mins = Math.floor(diff / 60_000);
   const days = Math.floor(mins / (60 * 24));
   const hours = Math.floor((mins % (60 * 24)) / 60);
-  if (days > 0) return `In ${days}d ${hours}h`;
+  // Same wording as every other event list until the last two days.
+  if (days >= 2) return daysAway(iso);
+  if (days === 1) return `In 1 day ${hours}h`;
   if (hours > 0) return `In ${hours}h ${mins % 60}m`;
   return `In ${mins}m`;
 }

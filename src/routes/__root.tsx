@@ -20,6 +20,7 @@ import { AppPreloader } from "../components/app-preloader";
 import { supabase } from "../integrations/supabase/client";
 import { usePageTracking } from "../lib/analytics";
 import { ensureOfflineWorker } from "../lib/offline-pack";
+import { OG_SITE } from "../lib/og";
 
 const LazyAssistantWidget = lazy(() =>
   import("../components/assistant-widget").then((module) => ({ default: module.AssistantWidget })),
@@ -159,8 +160,20 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
   );
 }
 
+/** Full address of the page being rendered, for the "open in app" banner. */
+function currentPageUrl(matches: ReadonlyArray<{ pathname: string; search?: unknown }> | undefined): string {
+  const leaf = matches?.[matches.length - 1];
+  const path = (leaf?.pathname || "/").replace(/(.)\/$/, "$1");
+  const params = new URLSearchParams();
+  for (const [k, v] of Object.entries((leaf?.search ?? {}) as Record<string, unknown>)) {
+    if (typeof v === "string" || typeof v === "number") params.set(k, String(v));
+  }
+  const qs = params.toString();
+  return `${OG_SITE}${path === "/" ? "" : path}${qs ? `?${qs}` : ""}`;
+}
+
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
-  head: () => ({
+  head: ({ matches }) => ({
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" },
@@ -170,7 +183,9 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "apple-mobile-web-app-status-bar-style", content: "default" },
       { name: "apple-mobile-web-app-title", content: "Rider Hub" },
       // Safari shows "Open" for people who have the app and "Get" for those who do not.
-      { name: "apple-itunes-app", content: "app-id=6827994797" },
+      // app-argument hands the app this page's address, so "Open" lands on the
+      // same page in the app instead of its home screen.
+      { name: "apple-itunes-app", content: `app-id=6827994797, app-argument=${currentPageUrl(matches)}` },
       { title: "Red Cherry Events — Rider Hub" },
       { name: "description", content: "The rider hub for Red Cherry Events: race news, event info, live tracking, SOS and loyalty rewards." },
       { name: "author", content: "Red Cherry Events" },
@@ -250,8 +265,10 @@ function RootComponent() {
   // native push and the Android back button. See src/lib/native.ts.
   useEffect(() => {
     if (!(window as any).Capacitor?.isNativePlatform?.()) return;
-    void import("../lib/native").then((m) => m.initNative());
-  }, []);
+    void import("../lib/native").then((m) =>
+      m.initNative({ navigate: (href) => void router.navigate({ href }) }),
+    );
+  }, [router]);
 
 
   useEffect(() => {
