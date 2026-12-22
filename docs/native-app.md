@@ -151,3 +151,7 @@ Things to know:
 - A link typed into Safari's address bar, or tapped on a page of the same site, stays in Safari by design. The "Open" banner at the top of the page covers that case.
 - Tracked email links (`/api/public/e/c/<id>?u=…`) open the app too: the app reports the click and goes to the page inside `u`.
 - Sign-in callbacks, password resets, embeds and the rest of `/api/` are excluded on iPhone so those flows stay in the browser that started them.
+
+## If a merge does not reach Lovable
+
+Lovable pulls `main` when GitHub notifies it of a push, and now and then that notification is missed: the pull request is merged but the Lovable project stays on the old commit, and Publish would release the old version. Check that the project shows the new commit before publishing. If it does not after a few minutes, push any further commit to `main`; Lovable then pulls everything it missed.
