@@ -871,7 +871,7 @@ export default function RouteMapInner({
           <Stat
             label="Elevation gain"
             value={anyGainKnown ? `${totalGain.toLocaleString()} m` : "—"}
-            hint={anyGainKnown ? undefined : "Loading…"}
+            hint={visible.some((l) => gainByRoute[l.route.id] === undefined) ? "Loading…" : undefined}
           />
           <Stat label="Routes shown" value={`${visible.length} of ${loaded.length}`} />
         </div>
