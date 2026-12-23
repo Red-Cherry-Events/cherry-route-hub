@@ -203,6 +203,7 @@ function RoutePointsEditor() {
               if (g.description) m.description = g.description;
               if (g.color) m.color = g.color;
               if (g.logoUrl) m.logoUrl = g.logoUrl;
+              if ((r.customMarkers ?? []).some((old) => old.id === m.id && old.thisRouteOnly)) m.thisRouteOnly = true;
               return m;
             }),
         })),
