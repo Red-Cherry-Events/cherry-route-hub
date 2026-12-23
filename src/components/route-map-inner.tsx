@@ -331,7 +331,11 @@ export default function RouteMapInner({
       for (const r of day.routes ?? []) {
         const hasKml = (r.kmlUrls ?? []).length > 0;
         const hasMarkers = (r.customMarkers ?? []).some((m) => m.icon !== "warning" && m.icon !== "aid");
-        if (hasKml || hasMarkers) out.push({ route: r, dayLabel });
+        if (!hasKml && !hasMarkers) continue;
+        // Trips that repeat a course can reuse the same route id on several days.
+        // Each entry needs its own id here, or switching one off hides the other.
+        const taken = out.some((o) => o.route.id === r.id);
+        out.push({ route: taken ? { ...r, id: `${r.id}@${day.id}` } : r, dayLabel });
       }
     }
     return out;
