@@ -885,7 +885,7 @@ function RoutesPanel({
               >
                 <div className="relative">
                   <RouteMap event={event as never} height={"320px"} dayIds={mapDayIds}  />
-                  {isScottEvent(eventName ?? event.name) ? <ScottRouteBadge eventId={eventId} className="absolute bottom-2 left-2 z-[500]" /> : null}
+                  {isScottEvent(eventName ?? event.name) ? <ScottRouteBadge eventId={eventId} className="mt-2" /> : null}
                 </div>
               </div>
               <Link
