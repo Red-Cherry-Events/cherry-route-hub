@@ -790,7 +790,9 @@ function RoutesPanel({
   // Route files are for entered riders. Sea to Sea North stays open to any
   // signed-in rider (race organiser's choice).
   const openToSignedIn = eventId === "cb6a0064-aa7e-4e26-928d-6a67d0a9722d";
-  const downloadsLocked = locked || (!openToSignedIn && !entryQ.isLoading && !myEntry);
+  // Anyone can look at the routes and maps; the files are for entered riders.
+  // Stays locked while the entry is still being checked.
+  const downloadsLocked = locked || (!openToSignedIn && !myEntry);
   // Rider offers live inside the routes — the most-viewed part of the page.
   const promos = useShuffledPromos(useEventPromos(eventName ?? event.name ?? ""));
   const days: EventDay[] = withRegistrationDayLabels(
@@ -809,8 +811,6 @@ function RoutesPanel({
   const mapDayIds = effectiveDay === "all" ? undefined : [effectiveDay];
   // Route files aren't final for PE Plett — no downloads.
   const downloadsDisabled = pePlettJourney;
-  // PE Plett routes are public: map + descriptions visible signed out.
-  const mapLocked = pePlettJourney ? false : locked;
   // Running counter so offers are spaced evenly across every day's route cards.
   let cardCount = 0;
 
@@ -852,10 +852,11 @@ function RoutesPanel({
 
       {!downloadsDisabled && allRoutes.some((r) => (r.kmlUrls ?? []).length > 0) ? (
         <DownloadAllRoutesCard
+          eventId={eventId}
           days={days}
           eventName={eventName ?? event.name ?? "Event"}
           signedOut={locked}
-          canDownload={!downloadsLocked && !entryQ.isLoading}
+          canDownload={!downloadsLocked}
           checking={!!user && entryQ.isLoading}
         />
       ) : null}
@@ -864,7 +865,7 @@ function RoutesPanel({
         <LockedSection locked={locked} message="Sign in to download the route guide">
           <div className="flex flex-wrap items-center gap-2 rounded-2xl bg-card p-3 ring-1 ring-border">
             <p className="min-w-0 flex-1 text-xs font-semibold text-ink">Printable route guide (PDF) — maps and climbing for every day</p>
-            <DownloadLink url={ROUTE_GUIDE_PDFS[eventId]!} label="Route-guide.pdf" />
+            {!locked ? <DownloadLink url={ROUTE_GUIDE_PDFS[eventId]!} label="Route-guide.pdf" /> : null}
           </div>
         </LockedSection>
       ) : null}
@@ -878,7 +879,6 @@ function RoutesPanel({
             
           </div>
           <div className={"mt-2"}>
-            <LockedSection locked={mapLocked} message="Sign in to view the interactive route map">
               <div
                 onPointerDown={() => trackActionThrottled("route_map_interacted", 30000, { day: activeDay })}
                 onWheel={() => trackActionThrottled("route_map_interacted", 30000, { day: activeDay })}
@@ -888,8 +888,6 @@ function RoutesPanel({
                   {isScottEvent(eventName ?? event.name) ? <ScottRouteBadge eventId={eventId} className="absolute bottom-2 left-2 z-[500]" /> : null}
                 </div>
               </div>
-            </LockedSection>
-            {!mapLocked ? (
               <Link
                 to="/events/$eventId/map"
                 params={{ eventId }}
@@ -898,7 +896,6 @@ function RoutesPanel({
               >
                 Open fullscreen map →
               </Link>
-            ) : null}
           </div>
           {promos[0] ? (
             <div className="mt-3">
@@ -981,13 +978,21 @@ function RoutesPanel({
                         Route files will be available to download once the routes are final.
                       </p>
                     ) : kmls.length > 0 || r.gpxUrl ? (
-                      downloadsLocked && !locked ? (
+                      downloadsLocked ? (
                         <p className="mt-3 flex items-center gap-1.5 rounded-xl bg-muted/60 px-3 py-2 text-[11px] font-medium text-ink-soft">
                           <LockIcon className="h-3.5 w-3.5 text-cherry" />
-                          Route files are available to entered riders only.
+                          {locked ? (
+                            <span>
+                              <Link to="/auth" search={{ next: `/my-events/${eventId}?tab=routes` }} className="font-bold text-cherry">Sign in</Link>{" "}
+                              to download. Route files are for entered riders only.
+                            </span>
+                          ) : entryQ.isLoading ? (
+                            "Checking your entry…"
+                          ) : (
+                            "Route files are available to entered riders only."
+                          )}
                         </p>
                       ) : (
-                        <LockedSection locked={locked} message="Sign in to download route files">
                           <div className="mt-3 flex flex-wrap gap-2" data-day={day.id} data-route={r.tier || r.name}>
                             {kmls.map((u, i) => (
                               <DownloadLink
@@ -1006,7 +1011,6 @@ function RoutesPanel({
                               />
                             ) : null}
                           </div>
-                        </LockedSection>
                       )
                     ) : (
                       <p className="mt-3 text-[11px] text-muted-foreground">
@@ -3018,12 +3022,14 @@ function TeamCard({ eventId, teamName }: { eventId: string; teamName: string | n
 // as the card shows, so the tap itself downloads straight away (iPhones drop
 // the download if it waits on a slow build after the tap).
 function DownloadAllRoutesCard({
+  eventId,
   days,
   eventName,
   signedOut,
   canDownload,
   checking,
 }: {
+  eventId: string;
   days: EventDay[];
   eventName: string;
   signedOut: boolean;
@@ -3051,10 +3057,10 @@ function DownloadAllRoutesCard({
         <Download className="h-5 w-5 text-cherry" /> Download all routes
       </p>
       <p className="mt-1 text-xs text-ink-soft">
-        Every route for every day in one file (GPX), ready for your GPS, Garmin, Wahoo or phone app. Single routes can also be downloaded under each route below.
+        For entered riders: every route for every day in one file (GPX), ready for your GPS, Garmin, Wahoo or phone app. Single routes can also be downloaded under each route below.
       </p>
       {signedOut ? (
-        <Link to="/auth" className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-cherry px-4 py-2.5 text-sm font-bold text-primary-foreground">
+        <Link to="/auth" search={{ next: `/my-events/${eventId}?tab=routes` }} className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-cherry px-4 py-2.5 text-sm font-bold text-primary-foreground">
           <LockIcon className="h-4 w-4" /> Sign in to download
         </Link>
       ) : checking ? (
