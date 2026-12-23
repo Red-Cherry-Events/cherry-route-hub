@@ -481,6 +481,7 @@ export default function RouteMapInner({
   for (const owner of loaded) {
     if (!visibleDays.has(owner.dayLabel)) continue;
     for (const m of owner.markers) {
+      if (m.thisRouteOnly && !enabled[owner.route.id]) continue;
       const key = `${owner.dayLabel}|${m.name}|${m.lat.toFixed(5)}|${m.lng.toFixed(5)}`;
       if (seenMarkers.has(key)) continue;
       seenMarkers.add(key);

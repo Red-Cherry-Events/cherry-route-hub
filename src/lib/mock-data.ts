@@ -28,7 +28,8 @@ export type CustomMarker = {
   color?: string;      // hex; falls back to the route colour
   logoUrl?: string;    // optional sponsor/partner logo shown instead of the icon glyph
   icon?: "pin" | "start" | "finish" | "aid" | "warning" | "photo" | "food" | "water" | "spectator" | "parking" | "coffee";
-
+  /** This stop serves only the route it is saved on, even where other routes of the day pass close by. */
+  thisRouteOnly?: boolean;
 };
 
 export type EventRoute = {
@@ -454,16 +455,17 @@ export function formatDate(iso: string) {
     weekday: "short",
     day: "numeric",
     month: "short",
-    timeZone: "UTC",
+    timeZone: "Africa/Johannesburg",
   });
 }
 
+/** Event start time in South African time (event_date is stored as a true UTC instant). */
 export function formatTime(iso: string) {
   return new Date(iso).toLocaleTimeString("en-ZA", {
     hour: "2-digit",
     minute: "2-digit",
-    hour12: true,
-    timeZone: "UTC",
+    hour12: false,
+    timeZone: "Africa/Johannesburg",
   });
 }
 
