@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <gpx version="1.1" creator="Red Cherry Rider Hub" xmlns="http://www.topografix.com/GPX/1/1">
 <metadata><name>Sabrina Love Summer Challenge 2026: 40km MTB and E-Bike</name></metadata>
+<wpt lat="-33.918851" lon="23.435278"><name>Waterpoint (25km and 40km)</name><sym>Drinking Water</sym></wpt>
 <trk><name>Sabrina Love Summer Challenge 2026: 40km MTB and E-Bike</name><trkseg>
 <trkpt lat="-33.93799" lon="23.47651"><ele>251.6</ele></trkpt>
 <trkpt lat="-33.93806" lon="23.47573"><ele>251.7</ele></trkpt>
@@ -646,6 +647,7 @@
 <trkpt lat="-33.91989" lon="23.43335"><ele>392.5</ele></trkpt>
 <trkpt lat="-33.91975" lon="23.43372"><ele>390.5</ele></trkpt>
 <trkpt lat="-33.91933" lon="23.43463"><ele>387.3</ele></trkpt>
+<trkpt lat="-33.918851" lon="23.435278"><ele>387.6</ele></trkpt>
 <trkpt lat="-33.91854" lon="23.4357"><ele>388.5</ele></trkpt>
 <trkpt lat="-33.91852" lon="23.43601"><ele>386.8</ele></trkpt>
 <trkpt lat="-33.91852" lon="23.4373"><ele>384.3</ele></trkpt>
