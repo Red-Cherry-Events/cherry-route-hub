@@ -27,6 +27,7 @@ export function ogImageMeta(url: string, alt: string) {
 
 export const EVENT_TAB_LABELS: Record<string, string> = {
   info: "Event info",
+  schedule: "Schedule",
   village: "Village map",
   routes: "Routes",
   results: "Results",

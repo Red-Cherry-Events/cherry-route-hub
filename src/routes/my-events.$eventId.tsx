@@ -13,7 +13,11 @@ import { scrollAppTo } from "@/lib/app-scroll";
 import { eventApparel, missingSizes, type ApparelFlags } from "@/lib/apparel";
 import { MissingSizeCallout } from "@/components/missing-size-callout";
 import { entryNinjaRegistrationUrl } from "@/lib/entry-ninja-link";
-import { RaceWeekBanner } from "@/components/race-week-banner";
+import { RaceWeekBanner, isRaceWeek } from "@/components/race-week-banner";
+import { EventSchedule, useTimeline } from "@/components/event-schedule";
+import { nextOnSchedule } from "@/lib/schedule-timeline";
+import { APP_STORE_URL } from "@/lib/app-store";
+import { isStandalone } from "@/lib/push-client";
 import { RedCherrySocials } from "@/components/social-links-card";
 import { WhatsappButton } from "@/components/whatsapp-button";
 import { EntrySupportComposer } from "@/components/entry-support-composer";
@@ -62,6 +66,7 @@ import {
   Mountain,
   Route as RouteIcon,
   Lock as LockIcon,
+  ChevronRight,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useSession, useIsAdmin } from "@/lib/auth";
@@ -142,13 +147,13 @@ import { Image as ImageIcon } from "lucide-react";
 
 
 const ICE_HIDDEN_TABS: readonly string[] = ["routes", "accommodation", "packing", "chat"];
-const ICE_TAB_ORDER = ["info", "village", "results"];
+const ICE_TAB_ORDER = ["info", "schedule", "village", "results"];
 function iceTabRank(id: string): number {
   const i = ICE_TAB_ORDER.indexOf(id);
   return i === -1 ? 10 : i;
 }
 
-const EVENT_TABS = ["info", "village", "routes", "results", "news", "photos", "chat", "ask", "packing", "sponsors", "accommodation"] as const;
+const EVENT_TABS = ["info", "schedule", "village", "routes", "results", "news", "photos", "chat", "ask", "packing", "sponsors", "accommodation"] as const;
 type Tab = (typeof EVENT_TABS)[number];
 
 export const Route = createFileRoute("/my-events/$eventId")({
@@ -161,7 +166,7 @@ export const Route = createFileRoute("/my-events/$eventId")({
   loader: async ({ params }) => {
     const { data, error } = await supabase
       .from("events")
-      .select("id, slug, dates_tbc, name, discipline, event_date, location, map_query, distance_km, description, hero_color, logo_url, days, schedule, social_links, status, entry_ninja_url, website_url, title_sponsor_logo_url, collects_tshirt_size, collects_jacket_size, is_review_event, is_unlisted")
+      .select("id, slug, dates_tbc, name, discipline, event_date, location, map_query, distance_km, description, hero_color, logo_url, days, schedule, social_links, status, entry_ninja_url, website_url, title_sponsor_logo_url, collects_tshirt_size, collects_jacket_size, is_review_event, is_unlisted, spectator_mode, photos_album_url")
       .eq(/^[0-9a-f-]{36}$/i.test(params.eventId) ? "id" : "slug", params.eventId)
       .maybeSingle();
     // Private review events are only readable with the rider's session, which the
@@ -321,6 +326,48 @@ function MyEventDetailInner({ event }: { event: NonNullable<ReturnType<typeof Ro
   const stays = useMyNights(event.id, eventDays, eventSchedule, Boolean(user));
   const hasNightly = stays.multiVenue && stays.nights.length > 0;
 
+  // Tabs follow what riders need at each point: the programme and routes
+  // before the event, tracking and results from race week. Sections with
+  // nothing in them yet stay out of the bar (a direct link still opens them).
+  const ice = isIceEvent(event.name);
+  const started = !event.dates_tbc && Date.now() >= new Date(event.event_date).getTime();
+  const raceWeek = !event.dates_tbc && isRaceWeek(event.event_date, eventDays);
+  const canTrack = Boolean(event.spectator_mode) && !ice && raceWeek;
+  const showResults = raceWeek || started || tab === "results";
+  type TabItem = { id: Tab | "track"; label: string; icon: typeof Info };
+  const resultsTab: TabItem = { id: "results", label: "Results", icon: Trophy };
+  const scheduleDays = useMemo(
+    () => withRegistrationDayLabels(eventDays, eventSchedule),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [event.days, event.schedule],
+  );
+  const tabList = ([
+    { id: "info", label: "Info", icon: Info },
+    ...(eventSchedule.length > 0 || tab === "schedule" ? [{ id: "schedule" as const, label: "Schedule", icon: CalendarDays }] : []),
+    ...(canTrack ? [{ id: "track" as const, label: "Track", icon: Radio }] : []),
+    ...(started && showResults ? [resultsTab] : []),
+    ...(eventDays.some((d) => (d.routes ?? []).length > 0) || tab === "routes" ? [{ id: "routes" as const, label: "Routes", icon: MapIcon }] : []),
+    { id: "village" as const, label: "Village", icon: Tent },
+    ...(hasNightly ? [{ id: "accommodation" as const, label: "Accommodation", icon: BedDouble }] : []),
+    { id: "packing" as const, label: "Packing", icon: CheckSquare },
+    ...(!started && showResults ? [resultsTab] : []),
+    ...(eventNews.length > 0 || tab === "news" ? [{ id: "news" as const, label: "News", icon: Newspaper }] : []),
+    ...(event.photos_album_url || tab === "photos" ? [{ id: "photos" as const, label: "Photos", icon: ImageIcon }] : []),
+    { id: "chat" as const, label: "Event chat", icon: MessageCircle },
+    { id: "ask" as const, label: "Ask admin", icon: MessagesSquare },
+    { id: "sponsors" as const, label: "Sponsors", icon: Handshake },
+  ] as TabItem[])
+    .filter((t) => !ice || !ICE_HIDDEN_TABS.includes(t.id))
+    .sort((a, b) => (ice ? iceTabRank(a.id) - iceTabRank(b.id) : 0));
+
+  // Keep the selected tab in view when it was opened from a link or shortcut.
+  useEffect(() => {
+    const nav = tabNavRef.current;
+    const btn = nav?.querySelector<HTMLElement>(`[data-tab="${tab}"]`);
+    if (!nav || !btn) return;
+    nav.scrollTo({ left: btn.offsetLeft - (nav.clientWidth - btn.clientWidth) / 2, behavior: "smooth" });
+  }, [tab]);
+
 
 
 
@@ -361,37 +408,32 @@ function MyEventDetailInner({ event }: { event: NonNullable<ReturnType<typeof Ro
         </div>
       </div>
 
-      <nav ref={tabNavRef} className="native-safe-top sticky top-0 z-10 flex gap-1 overflow-x-auto border-b border-border bg-card/95 px-2 py-2 backdrop-blur">
-        {(
-          [
-            { id: "info", label: "Info", icon: Info },
-            { id: "routes", label: "Routes", icon: MapIcon },
-            { id: "results", label: "Results", icon: Trophy },
-            { id: "village", label: "Village", icon: Tent },
-            ...(hasNightly ? [{ id: "accommodation" as Tab, label: "Accommodation", icon: BedDouble }] : []),
-            { id: "news", label: "News", icon: Newspaper },
-            { id: "photos", label: "Photos", icon: ImageIcon },
-
-            { id: "packing", label: "Packing", icon: CheckSquare },
-            { id: "chat", label: "Event chat", icon: MessageCircle },
-            { id: "ask", label: "Ask admin", icon: MessagesSquare },
-            { id: "sponsors", label: "Sponsors", icon: Handshake },
-          ] as { id: Tab; label: string; icon: typeof Info }[]
-        ).filter((t) => !isIceEvent(event.name) || !ICE_HIDDEN_TABS.includes(t.id))
-        .sort((a, b) => (isIceEvent(event.name) ? iceTabRank(a.id) - iceTabRank(b.id) : 0))
-        .map((t) => {
-
+      <div className="native-safe-top sticky top-0 z-10 border-b border-border bg-card/95 backdrop-blur">
+      <nav ref={tabNavRef} aria-label="Event sections" className="flex gap-1 overflow-x-auto px-2 py-2 pr-8">
+        {tabList.map((t) => {
           const Icon = t.icon;
           const active = tab === t.id;
+          const cls = `relative flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold ${
+            active ? "bg-cherry text-primary-foreground" : "text-ink-soft"
+          }`;
+          if (t.id === "track") {
+            // Live tracking has its own page; this keeps it one tap from every tab.
+            return (
+              <Link key="track" to="/spectate/$eventId" params={{ eventId: event.id }} data-track-action="event_tab_track" className={`${cls} h-8 text-cherry`}>
+                <Icon className="h-3.5 w-3.5" />
+                {t.label}
+                {started ? <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-green-500" /> : null}
+              </Link>
+            );
+          }
           return (
             <Button
               key={t.id}
+              data-tab={t.id}
               variant={active ? 'default' : 'ghost'}
               size="sm"
-              onClick={() => selectTab(t.id)}
-              className={`relative flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold ${
-                active ? "bg-cherry text-primary-foreground" : "text-ink-soft"
-              }`}
+              onClick={() => selectTab(t.id as Tab)}
+              className={cls}
             >
               <Icon className="h-3.5 w-3.5" />
               {t.label}
@@ -402,6 +444,9 @@ function MyEventDetailInner({ event }: { event: NonNullable<ReturnType<typeof Ro
           );
         })}
       </nav>
+      {/* Fades the cut-off edge so it is clear the row scrolls. */}
+      <div aria-hidden className="pointer-events-none absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-card to-transparent" />
+      </div>
 
       {event.is_review_event ? (
         <div className="px-5 pt-4">
@@ -410,7 +455,7 @@ function MyEventDetailInner({ event }: { event: NonNullable<ReturnType<typeof Ro
       ) : null}
       {/* ICE is not a tracked event: its live board and stream already sit at
           the top of the Info tab, so the tracking banner adds nothing here. */}
-      {event.dates_tbc || isIceEvent(event.name) ? null : (
+      {event.dates_tbc || isIceEvent(event.name) || tab !== "info" ? null : (
         <div className="px-5 pt-4">
           <RaceWeekBanner
             eventId={event.id}
@@ -434,10 +479,11 @@ function MyEventDetailInner({ event }: { event: NonNullable<ReturnType<typeof Ro
                 <Link to="/auth" search={{ next: `/my-events/${event.slug ?? event.id}`, watch: "ice" } as never} className="mt-4 inline-flex rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground">Sign in or create account</Link>
               </section>
             ) : null}
-            {isSabrinaLoveEvent(event.name) ? (
-              <SlscKcaCard entryUrl={event.entry_ninja_url} titleSponsorLogoUrl={event.title_sponsor_logo_url} />
-            ) : null}
-            <InfoPanel eventId={event.id} description={event.description} distanceKm={event.distance_km} event={event} isLive={event.status === "live"} eventName={event.name} onTabChange={(t) => selectTab(t, "quick_link")} hasFreshNews={hasFreshNews} hasNightly={hasNightly} signedIn={Boolean(user)} />
+            <InfoPanel
+              campaign={isSabrinaLoveEvent(event.name) ? (
+                <SlscKcaCard entryUrl={event.entry_ninja_url} titleSponsorLogoUrl={event.title_sponsor_logo_url} />
+              ) : null}
+              eventId={event.id} description={event.description} distanceKm={event.distance_km} event={event} isLive={event.status === "live"} eventName={event.name} onTabChange={(t) => selectTab(t, "quick_link")} hasFreshNews={hasFreshNews} hasNightly={hasNightly} signedIn={Boolean(user)} />
             <section data-section="assistant">
               <SectionTitle>Still have a question?</SectionTitle>
               <div className="mt-2">
@@ -445,6 +491,12 @@ function MyEventDetailInner({ event }: { event: NonNullable<ReturnType<typeof Ro
               </div>
             </section>
           </div>
+        )}
+        {tab === "schedule" && (
+          <section className="space-y-3">
+            <SectionTitle>Schedule</SectionTitle>
+            <EventSchedule schedule={eventSchedule} days={scheduleDays} />
+          </section>
         )}
         {tab === "accommodation" && (
           <section className="space-y-3">
@@ -1049,8 +1101,9 @@ function InfoPanel({
   hasFreshNews,
   hasNightly,
   signedIn,
-
+  campaign,
 }: {
+  campaign?: React.ReactNode;
   eventId: string;
   description: string | null;
   distanceKm: number;
@@ -1077,6 +1130,35 @@ function InfoPanel({
     cleanEventDays(event.days),
     schedule,
   );
+
+  const timeline = useTimeline(schedule, days);
+  const next = nextOnSchedule(timeline);
+  const routeKms = days.flatMap((d) => d.routes ?? []).map((r) => Number(r.distanceKm)).filter((k) => k > 0);
+  const routeCount = days.flatMap((d) => d.routes ?? []).length;
+  const shortDay = (date: string) =>
+    date ? new Date(`${date}T12:00:00+02:00`).toLocaleDateString("en-ZA", { weekday: "short", day: "numeric", month: "short", timeZone: "Africa/Johannesburg" }) : "";
+  const glance = [
+    next
+      ? {
+          tab: "schedule" as Tab,
+          icon: CalendarDays,
+          title: "Schedule",
+          text: next.upcoming
+            ? `Next: ${[next.day.isToday ? "today" : shortDay(next.day.date), next.item.time].filter(Boolean).join(", ")} · ${next.item.label}`
+            : "See the full programme",
+        }
+      : null,
+    routeCount > 0
+      ? {
+          tab: "routes" as Tab,
+          icon: MapIcon,
+          title: "Routes and maps",
+          text: `${routeCount} ${routeCount === 1 ? "route" : "routes"}${
+            routeKms.length ? ` · ${Math.min(...routeKms) === Math.max(...routeKms) ? `${Math.max(...routeKms)} km` : `${Math.min(...routeKms)} km to ${Math.max(...routeKms)} km`}` : ""
+          }`,
+        }
+      : null,
+  ].filter((g): g is NonNullable<typeof g> => g !== null);
 
   const aboutText = description ?? "";
   const isLongAbout = aboutText.length > DESCRIPTION_PREVIEW_LENGTH;
@@ -1117,6 +1199,33 @@ function InfoPanel({
       )}
 
 
+      {glance.length > 0 ? (
+        <nav aria-label="Key event details" data-section="at_a_glance" className="divide-y divide-border overflow-hidden rounded-2xl bg-card ring-1 ring-border">
+          {glance.map((g) => {
+            const Icon = g.icon;
+            return (
+              <button
+                key={g.tab}
+                type="button"
+                onClick={() => onTabChange(g.tab)}
+                className="flex w-full items-center gap-3 px-4 py-3 text-left transition active:bg-secondary"
+              >
+                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-cherry/10 text-cherry">
+                  <Icon className="h-4 w-4" />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-sm font-bold text-ink">{g.title}</span>
+                  <span className="block truncate text-xs text-ink-soft">{g.text}</span>
+                </span>
+                <ChevronRight className="h-4 w-4 shrink-0 text-ink-soft" />
+              </button>
+            );
+          })}
+        </nav>
+      ) : null}
+
+      {ice ? null : entryCard}
+
       {showWeather ? (
         <div data-section="weather"><EventWeatherCard
           eventName={eventName}
@@ -1127,7 +1236,8 @@ function InfoPanel({
         /></div>
       ) : null}
 
-      {ice ? null : entryCard}
+
+      {campaign}
 
       {hasNightly ? (
         <div data-section="accommodation"><AccommodationTimeline
@@ -1168,22 +1278,8 @@ function InfoPanel({
         </section>
       ) : null}
 
-      {schedule.length > 0 ? (
-        <section data-section="schedule">
-          <SectionTitle>Schedule</SectionTitle>
-          <ScheduleView schedule={schedule} days={days} />
-        </section>
-      ) : null}
-
       {ice ? entryCard : null}
 
-      <div data-section="quick_links"><EventSectionNav
-        hideTabs={ice ? ICE_HIDDEN_TABS : undefined}
-        onSelectTab={onTabChange}
-        hasRoutes={days.some((d) => (d.routes ?? []).length > 0)}
-        hasFreshNews={hasFreshNews}
-        hasAccommodation={hasNightly}
-      /></div>
 
 
 
@@ -1310,11 +1406,32 @@ function InfoPanel({
       </section>
 
 
+      {info?.emergency_contacts && info.emergency_contacts.length > 0 ? (
+        <section>
+          <SectionTitle>Emergency contacts</SectionTitle>
+          <ul className="mt-2 space-y-2">
+            {info.emergency_contacts.map((c, i) => (
+              <li key={i}>
+                <a
+                  href={`tel:${c.phone}`}
+                  className="flex items-center justify-between rounded-xl bg-card p-3 ring-1 ring-border"
+                >
+                  <span className="text-sm font-semibold text-ink">{c.label}</span>
+                  <span className="flex items-center gap-1 text-xs font-semibold text-cherry">
+                    <Phone className="h-3.5 w-3.5" /> {c.phone}
+                  </span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+
       <div data-section="socials"><FollowSection links={(event.social_links as SocialLinks | null) ?? undefined} /></div>
 
 
 
-      <div data-section="sponsors"><SponsorsBlock eventName={eventName} eventId={eventId} /></div>
+      <div data-section="sponsors"><SponsorsBlock eventName={eventName} eventId={eventId} onSeeAll={() => onTabChange("sponsors")} /></div>
 
 
       {info?.rules_md ? (
@@ -1340,26 +1457,6 @@ function InfoPanel({
         </section>
       ) : null}
 
-      {info?.emergency_contacts && info.emergency_contacts.length > 0 ? (
-        <section>
-          <SectionTitle>Emergency contacts</SectionTitle>
-          <ul className="mt-2 space-y-2">
-            {info.emergency_contacts.map((c, i) => (
-              <li key={i}>
-                <a
-                  href={`tel:${c.phone}`}
-                  className="flex items-center justify-between rounded-xl bg-card p-3 ring-1 ring-border"
-                >
-                  <span className="text-sm font-semibold text-ink">{c.label}</span>
-                  <span className="flex items-center gap-1 text-xs font-semibold text-cherry">
-                    <Phone className="h-3.5 w-3.5" /> {c.phone}
-                  </span>
-                </a>
-              </li>
-            ))}
-          </ul>
-        </section>
-      ) : null}
     </div>
   );
 }
@@ -1526,119 +1623,6 @@ function PackingPanel({
 
       {!userId ? (
         <EmptyBlock>Sign in to save your progress across devices.</EmptyBlock>
-      ) : null}
-    </div>
-  );
-}
-
-function ScheduleView({ schedule, days: rawDays }: { schedule: ScheduleItem[]; days: EventDay[] }) {
-  // House rule: day one is registration day unless the itinerary says otherwise.
-  const days = useMemo(() => withRegistrationDayLabels(rawDays, schedule), [rawDays, schedule]);
-  const grouped = useMemo(() => {
-    // Group items by dayId, preserving order of days when known.
-    const byDay = new Map<string, ScheduleItem[]>();
-
-    for (const item of schedule) {
-      const key = item.dayId ?? "__unscheduled__";
-      const arr = byDay.get(key) ?? [];
-      arr.push(item);
-      byDay.set(key, arr);
-    }
-    const sortByTime = (a: ScheduleItem, b: ScheduleItem) => (a.time ?? "").localeCompare(b.time ?? "");
-    const orderedDays = days.map((d) => ({
-      day: d,
-      items: (byDay.get(d.id) ?? []).slice().sort(sortByTime),
-    }));
-    const orphaned = (byDay.get("__unscheduled__") ?? []).slice().sort(sortByTime);
-    // Also include day groups referenced but not in `days` (safety).
-    const known = new Set(days.map((d) => d.id));
-    const extras: { day: EventDay; items: ScheduleItem[] }[] = [];
-    for (const [k, v] of byDay.entries()) {
-      if (k === "__unscheduled__") continue;
-      if (!known.has(k)) extras.push({ day: { id: k, date: "", routes: [] }, items: v.slice().sort(sortByTime) });
-    }
-    return { orderedDays: [...orderedDays, ...extras], orphaned };
-  }, [schedule, days]);
-
-  // Every tab shows its calendar date so riders know exactly which day is which.
-  const dayDate = (d: EventDay) => {
-    if (!d.date) return "";
-    const dt = new Date(d.date);
-    if (Number.isNaN(dt.getTime())) return "";
-    return dt.toLocaleDateString("en-ZA", { weekday: "short", day: "numeric", month: "short" });
-  };
-  const dayLabel = (d: EventDay, index: number) => {
-    const base = d.label?.trim() || `Day ${index + 1}`;
-    const date = dayDate(d);
-    return date ? `${base} · ${date}` : base;
-  };
-
-  const tabs = useMemo(() => {
-    const dayTabs = grouped.orderedDays
-      .filter(({ items }) => items.length > 0)
-      .map(({ day, items }, i) => ({ id: day.id, label: dayLabel(day, i), items }));
-    if (grouped.orphaned.length > 0) {
-      dayTabs.push({
-        id: "__orphaned__",
-        label: "General",
-        items: grouped.orphaned,
-      } as typeof dayTabs[number]);
-    }
-    return dayTabs;
-  }, [grouped]);
-
-  const [activeId, setActiveId] = useState<string | undefined>(tabs[0]?.id);
-  useEffect(() => {
-    if (!tabs.some((t) => t.id === activeId)) setActiveId(tabs[0]?.id);
-  }, [tabs, activeId]);
-
-  const active = tabs.find((t) => t.id === activeId);
-  if (tabs.length === 0) return null;
-
-  return (
-    <div className="mt-2">
-      <div className="flex gap-2 overflow-x-auto pb-1 -mx-1 px-1">
-        {tabs.map((t) => {
-          const isActive = t.id === activeId;
-          return (
-            <button
-              key={t.id}
-              type="button"
-              onClick={() => setActiveId(t.id)}
-              className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors ring-1 ${
-                isActive
-                  ? "bg-cherry text-white ring-cherry shadow-sm"
-                  : "bg-card text-ink-soft ring-border hover:text-ink"
-              }`}
-            >
-              {t.label}
-            </button>
-          );
-        })}
-      </div>
-      {active ? (
-        <div key={active.id} className="mt-3 rounded-xl bg-card p-3 ring-1 ring-border animate-fade-in">
-          <p className="flex items-center gap-2 text-sm font-semibold text-ink">
-            <CalendarDays className="h-4 w-4 text-cherry" />
-            {active.label}
-          </p>
-          <ul className="mt-2 space-y-2">
-            {active.items.map((it, idx) => (
-              <li key={`${it.time}-${idx}`} className="flex gap-3">
-                <span className="flex w-16 shrink-0 items-start gap-1 text-xs font-bold text-cherry-deep">
-                  <Clock className="mt-0.5 h-3 w-3" />
-                  {it.time || "—"}
-                </span>
-                <div className="flex-1">
-                  <p className="text-sm font-semibold text-ink">{it.label}</p>
-                  {it.details ? (
-                    <p className="mt-0.5 whitespace-pre-line text-xs text-ink-soft">{it.details}</p>
-                  ) : null}
-                </div>
-              </li>
-            ))}
-          </ul>
-        </div>
       ) : null}
     </div>
   );
@@ -2371,6 +2355,13 @@ function SignInNudge() {
 function LiveTrackingTestGate({ eventId, eventName, soon }: { eventId: string; eventName?: string; soon: boolean }) {
   const { isAdmin } = useIsAdmin();
   const [testing, setTesting] = useState(false);
+  // iPhone riders in Safari need the App Store app for tracking to keep running.
+  const [needsApp, setNeedsApp] = useState(false);
+  useEffect(() => {
+    const ua = navigator.userAgent;
+    const ios = /iPad|iPhone|iPod/.test(ua) || (/Macintosh/.test(ua) && "ontouchend" in document);
+    setNeedsApp(ios && !isStandalone());
+  }, []);
   // Months before an event this notice tells riders nothing they can act on,
   // so it only appears in race week (admins always keep the test button).
   if (!soon && !isAdmin && !testing) return null;
@@ -2400,7 +2391,16 @@ function LiveTrackingTestGate({ eventId, eventName, soon }: { eventId: string; e
     <div className="space-y-2 rounded-2xl bg-card p-3 ring-1 ring-border">
       <div className="flex items-start gap-2 text-xs text-ink-soft">
         <Siren className="mt-0.5 h-4 w-4 shrink-0 text-cherry" />
-        <p>Live tracking and SOS switch on here on race day.</p>
+        <p>
+          Live tracking and SOS switch on here on race day.
+          {needsApp ? (
+            <>
+              {" "}Riding with an iPhone? Get the free{" "}
+              <a href={APP_STORE_URL} target="_blank" rel="noopener noreferrer" data-track-action="tracking_get_app" className="font-bold text-cherry underline">Rider Hub app</a>
+              {" "}first. Safari stops tracking when the screen locks.
+            </>
+          ) : null}
+        </p>
       </div>
       {isAdmin ? (
         <button
@@ -2428,62 +2428,6 @@ function EmptyBlock({ children }: { children: React.ReactNode }) {
     <div className="mt-2 rounded-xl border border-dashed border-border p-4 text-center text-xs text-ink-soft">
       {children}
     </div>
-  );
-}
-
-function EventSectionNav({
-  onSelectTab,
-  hasRoutes,
-  hasFreshNews,
-  hasAccommodation = false,
-  hideTabs,
-}: {
-  hideTabs?: readonly string[];
-  onSelectTab: (tab: Tab) => void;
-  hasRoutes: boolean;
-  hasFreshNews: boolean;
-  hasAccommodation?: boolean;
-}) {
-  const links = [
-    { tab: "routes" as Tab, label: "Routes", icon: MapIcon, show: hasRoutes },
-    { tab: "accommodation" as Tab, label: "Accommodation", icon: BedDouble, show: hasAccommodation },
-    { tab: "village" as Tab, label: "Village map", icon: Tent, show: true },
-    { tab: "packing" as Tab, label: "Packing list", icon: CheckSquare, show: true },
-
-    { tab: "news" as Tab, label: "News", icon: Newspaper, show: true, badge: hasFreshNews },
-    { tab: "photos" as Tab, label: "Photos", icon: ImageIcon, show: true },
-    { tab: "chat" as Tab, label: "Event chat", icon: MessageCircle, show: true },
-    { tab: "ask" as Tab, label: "Ask admin", icon: MessagesSquare, show: true },
-    { tab: "sponsors" as Tab, label: "Sponsors", icon: Handshake, show: true },
-  ].filter((l) => l.show && !(hideTabs ?? []).includes(l.tab));
-
-  return (
-    <section>
-      <SectionTitle>Explore this event</SectionTitle>
-      <div className="mt-2 grid grid-cols-4 gap-2 sm:grid-cols-5">
-        {links.map((l) => {
-          const Icon = l.icon;
-          return (
-            <button
-              key={l.tab}
-              type="button"
-              onClick={() => onSelectTab(l.tab)}
-              className="flex min-w-0 flex-col items-center gap-1.5 rounded-2xl bg-card px-1 py-3 text-center ring-1 ring-border transition hover:bg-secondary"
-            >
-              <span className="relative">
-                <span className="grid h-9 w-9 place-items-center rounded-full bg-cherry/10 text-cherry">
-                  <Icon className="h-4.5 w-4.5" />
-                </span>
-                {l.badge ? (
-                  <span className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full bg-cherry ring-2 ring-card" />
-                ) : null}
-              </span>
-              <span className="max-w-full px-0.5 text-center text-[11px] font-bold leading-tight text-ink">{l.label}</span>
-            </button>
-          );
-        })}
-      </div>
-    </section>
   );
 }
 
@@ -2528,7 +2472,7 @@ function FollowSection({ links }: { links?: SocialLinks }) {
   );
 }
 
-function SponsorsBlock({ eventName, eventId }: { eventName?: string; eventId?: string }) {
+function SponsorsBlock({ eventName, eventId, onSeeAll }: { eventName?: string; eventId?: string; onSeeAll?: () => void }) {
   const curated = curatedSponsorsFor(eventName);
   const sponsors = useAdminStore((s) => s.sponsors).filter((sp) => sp.active);
 
@@ -2556,6 +2500,29 @@ function SponsorsBlock({ eventName, eventId }: { eventName?: string; eventId?: s
           Title sponsor · {curated.title.name}
         </p>
 
+        {onSeeAll ? (
+          // Info tab: one swipeable row, with the full wall on the Sponsors tab.
+          <div className="mt-3">
+            <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
+              {[...curated.partners, ...(curated.supporters ?? [])].map((sp) => (
+                <a
+                  key={sp.name}
+                  href={sp.url}
+                  target="_blank"
+                  rel="noopener noreferrer sponsored"
+                  title={sp.name}
+                  className="grid h-16 w-28 shrink-0 place-items-center rounded-xl bg-white px-3 shadow-sm ring-1 ring-black/10"
+                >
+                  <img src={sp.logoUrl} alt={sp.name} className="max-h-10 w-full object-contain" loading="lazy" />
+                </a>
+              ))}
+            </div>
+            <button type="button" onClick={onSeeAll} className="mt-2 text-xs font-semibold text-cherry">
+              See all partners →
+            </button>
+          </div>
+        ) : (
+          <>
         <div className="mt-3">
           <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.2em] text-ink-soft">
             Our partners
@@ -2617,6 +2584,8 @@ function SponsorsBlock({ eventName, eventId }: { eventName?: string; eventId?: s
             </div>
           </div>
         ) : null}
+          </>
+        )}
       </section>
     );
   }

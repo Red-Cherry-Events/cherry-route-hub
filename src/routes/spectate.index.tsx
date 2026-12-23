@@ -46,6 +46,15 @@ function SpectatePage() {
   const events = useAdminStore((s) => s.events);
   const { past, upcoming } = useMemo(() => groupSpectateEvents(events), [events]);
   const [showAllPast, setShowAllPast] = useState(false);
+  const [showAllLater, setShowAllLater] = useState(false);
+  // Only events whose tracking is open get a full card. The rest are a short
+  // list that opens the event page, so nothing on this screen is a dead end.
+  const { isAdmin } = useIsAdmin();
+  // "Now" is race week: from seven days before the start until the event ends.
+  const isNow = (e: Event) =>
+    (Boolean(e.spectatorMode) || isAdmin) && new Date(e.date).getTime() - Date.now() <= 7 * 86400000;
+  const open = upcoming.filter(isNow);
+  const later = upcoming.filter((e) => !isNow(e));
 
   // Preload rider rosters for signed-in riders so race-week lists open instantly.
   const { user } = useSession();
@@ -75,20 +84,46 @@ function SpectatePage() {
 
       {/* What is on now and next comes first; finished events sit below it. */}
       <SectionBar
-        title="Coming up"
-        note={upcoming.length > 0 ? `${upcoming.length} ${upcoming.length === 1 ? "event" : "events"}` : undefined}
+        title="Track now"
+        note={open.length > 0 ? `${open.length} ${open.length === 1 ? "event" : "events"}` : undefined}
         icon={<CalendarDays className="h-3.5 w-3.5" />}
       />
 
       <ul className="mx-5 mt-3 grid grid-cols-1 gap-3 lg:grid-cols-2">
-        {upcoming.length === 0 ? (
+        {open.length === 0 ? (
           <li className="rounded-2xl bg-card p-6 text-center text-sm text-ink-soft ring-1 ring-border">
-            Nothing is scheduled yet. Check back soon.
+            No event is open for tracking right now. Tracking opens in race week.
           </li>
         ) : (
-          upcoming.map((e) => <SpectatorCard key={e.id} event={e} />)
+          open.map((e) => <SpectatorCard key={e.id} event={e} />)
         )}
       </ul>
+
+      {later.length > 0 ? (
+        <>
+          <SectionBar
+            title="Coming up"
+            note={`${later.length} ${later.length === 1 ? "event" : "events"}`}
+            icon={<Lock className="h-3.5 w-3.5" />}
+          />
+          <ul className="mx-5 mt-3 grid grid-cols-1 gap-2 lg:grid-cols-2">
+            {(showAllLater ? later : later.slice(0, PAST_PREVIEW)).map((e) => (
+              <PastRow key={e.id} event={e} toEventPage={!(Boolean(e.spectatorMode) || isAdmin)} />
+            ))}
+          </ul>
+          {later.length > PAST_PREVIEW ? (
+            <div className="mx-5 mt-2">
+              <button
+                type="button"
+                onClick={() => setShowAllLater((v) => !v)}
+                className="w-full rounded-2xl bg-card py-3 text-sm font-semibold text-ink ring-1 ring-border"
+              >
+                {showAllLater ? "Show fewer" : `Show all ${later.length} upcoming events`}
+              </button>
+            </div>
+          ) : null}
+        </>
+      ) : null}
 
       {past.length > 0 ? (
         <>
@@ -149,7 +184,7 @@ function SectionBar({
 }
 
 /** Compact finished-event row: date, name, type icon on the right. */
-function PastRow({ event }: { event: Event }) {
+function PastRow({ event, toEventPage }: { event: Event; toEventPage?: boolean }) {
   const { isAdmin } = useIsAdmin();
   const unlocked = Boolean(event.spectatorMode) || isAdmin;
   const { Icon, label } = getEventTypeIcon(event.discipline, event.name);
@@ -183,7 +218,11 @@ function PastRow({ event }: { event: Event }) {
 
   return (
     <li className="min-w-0">
-      {unlocked ? (
+      {toEventPage ? (
+        <Link to="/my-events/$eventId" params={{ eventId: event.id }} className="block">
+          {inner}
+        </Link>
+      ) : unlocked ? (
         <Link to="/spectate/$eventId" params={{ eventId: event.id }} className="block">
           {inner}
         </Link>

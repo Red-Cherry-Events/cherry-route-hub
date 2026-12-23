@@ -62,9 +62,9 @@ const DAYS: Record<number, DayContent> = {
     mapUrl: 'https://www.google.com/maps/search/?api=1&query=Longstone+Park+Plettenberg+Bay',
     photoUrl: absolute(day2Photo.url),
     photoAlt: 'Discovery Vitality Run Series at Longstone Park, Plettenberg Bay',
-    intro: 'A 5km or 10km road run through Plettenberg Bay, professionally timed with a water point on the route. More than 1,200 runners took part in 2025. Come add to the joy.',
+    intro: 'A 5km or 10km road run through Plettenberg Bay, professionally timed with water points on the route. More than 1,200 runners took part in 2025. Come add to the joy.',
     schedule: [
-      { time: '07:00', label: '10km Road Run starts', detail: 'Professionally timed · 1 water point' },
+      { time: '07:00', label: '10km Road Run starts', detail: 'Professionally timed · 2 water points' },
       { time: '07:30', label: '5km Road Run starts', detail: 'Professionally timed · 1 water point' },
     ],
     entries: [

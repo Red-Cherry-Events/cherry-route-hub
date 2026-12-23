@@ -410,13 +410,16 @@ function SpectatorEventPage() {
             </p>
           ) : null}
         </div>
+        {/* Tracking and the event page are one event: keep them one tap apart. */}
+        <Link
+          to="/my-events/$eventId"
+          params={{ eventId }}
+          data-track-action="tracking_to_event_page"
+          className="relative mt-4 inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3.5 py-2 text-xs font-semibold backdrop-blur"
+        >
+          <Info className="h-3.5 w-3.5" /> Event info, schedule and routes
+        </Link>
       </div>
-
-      {isSabrinaLoveEvent(event.name) ? (
-        <div className="px-5 pt-4">
-          <SlscKcaCard entryUrl={event.entryUrl} titleSponsorLogoUrl={event.titleSponsorLogoUrl} />
-        </div>
-      ) : null}
 
       {/* Tabs */}
       <div ref={tabNavRef} data-tour="tabs" className="native-safe-top sticky top-0 z-20 -mt-3 px-5">
@@ -493,6 +496,9 @@ function SpectatorEventPage() {
 
       {tab === "info" ? (
         <div className="px-5 pt-5 pb-8 space-y-4 animate-fade-in">
+          {isSabrinaLoveEvent(event.name) ? (
+            <SlscKcaCard entryUrl={event.entryUrl} titleSponsorLogoUrl={event.titleSponsorLogoUrl} />
+          ) : null}
           {/* Location + navigate */}
           <section>
             <h2 className="font-display text-[13px] font-bold uppercase tracking-wider text-ink-soft">
