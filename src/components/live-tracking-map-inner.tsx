@@ -1177,8 +1177,8 @@ export default function LiveTrackingMapInner({
   const nearCourse = shareAnywhere || (distToCourse != null && distToCourse <= SHARE_RADIUS_M);
   const [sharing, setSharing] = useState(false);
   const { isAdmin } = useIsAdmin();
-  // Signed-in crew and admins, only from 3 days before race day, can share their location.
-  const shareAllowed = !fieldToken && Boolean(crewTools) && inRaceLocationWindow((event as { date?: string } | undefined)?.date, event?.days);
+  // Signed-in crew and verified field-link holders share from 3 days before race day.
+  const shareAllowed = Boolean(crewTools) && inRaceLocationWindow((event as { date?: string } | undefined)?.date, event?.days);
   const [teamName, setTeamName] = useState("");
   const [deviceId, setDeviceId] = useState("");
   useEffect(() => {
@@ -1190,12 +1190,13 @@ export default function LiveTrackingMapInner({
       }
       setDeviceId(id);
       setTeamName(localStorage.getItem("rc-team-name") ?? "");
-      // Signed-in crew share by default; only an explicit "off" keeps it off.
-      setSharing(localStorage.getItem(`rc-team-share:${eventId}`) !== "0");
+      // Signed-in crew share by default. Field-link visitors opt in with the button.
+      const saved = localStorage.getItem(`rc-team-share:${eventId}`);
+      setSharing(fieldToken ? saved === "1" : saved !== "0");
     } catch {
       /* ignore */
     }
-  }, [eventId]);
+  }, [eventId, fieldToken]);
   // Fill the team name from the signed-in account so sharing starts without a prompt.
   useEffect(() => {
     if (teamName || fieldToken) return;

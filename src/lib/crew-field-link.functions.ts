@@ -178,8 +178,10 @@ export const shareTeamLocationField = createServerFn({ method: "POST" })
   .inputValidator((i) => locInput.parse(i))
   .handler(async ({ data }) => {
     if (!data.token || !(await verify(data.eventId, data.token))) throw new Error("Link expired");
-    // For now only signed-in admins may share their location.
-    throw new Error("Location sharing is limited to admins right now");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: ev } = await (supabaseAdmin as any).from("events").select("event_date, days").eq("id", data.eventId).maybeSingle();
+    if (!ev || !inRaceLocationWindow(ev.event_date, ev.days)) throw new Error("Location sharing opens 3 days before race day");
+    return writeLoc(data);
   });
 
 export const shareTeamLocationCrew = createServerFn({ method: "POST" })
