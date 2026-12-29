@@ -25,6 +25,8 @@ export function EventResultsPanel({ eventId }: { eventId: string }) {
   const setId = sets.some(set => set.id === selectedSet) ? selectedSet : sets[0]?.id;
   const rows = (results?.rows ?? []).filter(row => row.result_set_id === setId);
   const categories = [...new Set(rows.map(row => row.category).filter((value): value is string => !!value))].sort();
+  // Times live only on the timing company's site: nothing here to search or list.
+  const linkOnly = !!results?.results_published && !!results.results_url && !sets.length;
   const roster = ridersQ.data?.riders ?? [];
   const me = roster.find(rider => rider.is_me);
   const myRows = me ? resultsForRider(me, rows) : [];
@@ -49,10 +51,12 @@ export function EventResultsPanel({ eventId }: { eventId: string }) {
 
   return <section className="space-y-4" data-section="results">
     <header className="flex items-center justify-between gap-3"><h2 className="flex items-center gap-2 font-display text-lg font-bold text-ink"><Trophy className="h-5 w-5 text-cherry" />Results</h2><Button variant="ghost" size="icon" aria-label="Refresh results" disabled={resultsQ.isFetching} onClick={() => void resultsQ.refetch()}><RefreshCw className={resultsQ.isFetching ? 'animate-spin' : ''} /></Button></header>
+    {linkOnly ? null : <>
     <label className="flex items-center gap-2 rounded-md border border-border bg-card px-3 py-2"><Search className="h-4 w-4 shrink-0 text-ink-soft" /><input aria-label="Search results" placeholder="Name or race number" value={search} onChange={event => setSearch(event.target.value)} className="min-w-0 flex-1 bg-transparent text-sm text-ink outline-none" /></label>
     <details className="border-b border-border pb-3"><summary className="cursor-pointer text-sm font-semibold text-cherry">Weekend standings and podiums</summary><div className="mt-3"><PodiumSection eventId={eventId} /></div></details>
+    </>}
     {results?.results_url ? <Button asChild variant="outline" className="w-full"><a href={results.results_url} target="_blank" rel="noopener noreferrer">Official timing results<ExternalLink /></a></Button> : null}
-    {resultsQ.isLoading ? <p className="text-sm text-ink-soft">Loading results…</p> : resultsQ.isError ? <p role="alert" className="text-sm text-destructive">Results could not load. Please try refresh.</p> : !results?.results_published || !sets.length ? <p className="py-4 text-sm text-ink-soft">Results have not been published yet.</p> : <>
+    {resultsQ.isLoading ? <p className="text-sm text-ink-soft">Loading results…</p> : resultsQ.isError ? <p role="alert" className="text-sm text-destructive">Results could not load. Please try refresh.</p> : linkOnly ? <p className="py-4 text-sm text-ink-soft">Tap above to see your time on {results?.results_url?.includes('finishtime.co.za') ? 'FinishTime' : 'the timing site'}.</p> : !results?.results_published || !sets.length ? <p className="py-4 text-sm text-ink-soft">Results have not been published yet.</p> : <>
       {results.feed_error ? <p className="text-xs text-ink-soft">The timing service is unavailable. Showing the last saved results.</p> : null}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <label className="space-y-1 text-xs text-ink-soft">Day and course<select aria-label="Day and course" value={setId ?? ''} onChange={event => { setSelectedSet(event.target.value); setCategory('__all'); }} className="block w-full min-w-0 rounded-md border border-border bg-card p-2 text-sm text-ink">{sets.map(set => <option key={set.id} value={set.id}>{set.label}</option>)}</select></label>
